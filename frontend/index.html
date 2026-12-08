@@ -6,25 +6,25 @@
     <meta name="theme-color" content="#0a192f" />
     <title>منصة ذكاء المهارات الوطنية (NSIS) — البوابة الوطنية للمهارات والتوظيف العادل</title>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="styles.css?v=28" />
+    <link rel="stylesheet" href="styles.css?v=29" />
     <!-- Local Vendored React 18 & Precompiled Bundle for 100% Offline-First Zero-CDN Execution -->
-    <script src="vendor/react.production.min.js?v=28"></script>
-    <script src="vendor/react-dom.production.min.js?v=28"></script>
+    <script src="vendor/react.production.min.js?v=29"></script>
+    <script src="vendor/react-dom.production.min.js?v=29"></script>
   </head>
   <body>
     <div id="root"></div>
-    <script src="app.compiled.js?v=28"></script>
+    <script src="app.compiled.js?v=29"></script>
     <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           if ("caches" in window) {
             caches.keys().then((keys) => {
               keys.forEach((k) => {
-                if (k !== "nsp-sudan-pwa-v28") caches.delete(k);
+                if (k !== "nsp-sudan-pwa-v29") caches.delete(k);
               });
             }).catch(() => {});
           }
-          navigator.serviceWorker.register("sw.js?v=28").then((reg) => reg.update()).catch(() => {});
+          navigator.serviceWorker.register("sw.js?v=29").then((reg) => reg.update()).catch(() => {});
         });
       }
     </script>
