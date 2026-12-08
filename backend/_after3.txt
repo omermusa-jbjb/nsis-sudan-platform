@@ -1,0 +1,13 @@
+﻿endpoint                           n      p50      p90      p95      p99      max   err%   req/s
+login                            500  20903.2  22485.3  22664.8  22970.0  23534.6    0.0     3.5
+me_gap                           125  11133.2  38782.1  45068.4  56559.8  64943.2    0.0     0.9
+programs                         500  10843.4  37296.1  48597.7  69889.6  89424.4    0.0     3.5
+me_recommendations_training      125  10297.2  26443.5  34645.7  44897.0  54270.3    0.0     0.9
+cert_verify                      500   9669.6  30087.2  41988.4  56455.4  68246.6    0.2     3.5
+vacancies                        500   9583.2  33362.6  46253.3  71596.0  80154.6    0.8     3.5
+skills_catalog                   500   9295.5  14269.5  14776.0  17028.7  40173.8    0.2     3.5
+me_recommendations_jobs          125   9034.6  32838.3  43461.5  58450.3  68064.7    0.0     0.9
+ussd_gateway                     500   7778.7  27158.4  36240.7  48626.9  58661.0    0.2     3.5
+ai_v1_gap                        500    799.3   2683.1   3388.5   4829.2   5039.6    0.0     3.5
+errors by cause: {'skills_catalog:ReadError': 1, 'vacancies:ReadError': 4, 'cert_verify:RemoteProtocolError': 1, 'ussd_gateway:ReadError': 1}
+TOTAL 3875 req in 142.9s = 27.1 req/s, errors 0.18%

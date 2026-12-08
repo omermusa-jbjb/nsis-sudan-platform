@@ -1,0 +1,40 @@
+# =============================================================================
+# منصة ذكاء المهارات الوطنية (NSIS) — Git Ignore Policy
+# منع رفع ملفات البيئة والمفاتيح السرية وملفات التشغيل المحلية إلى GitHub
+# =============================================================================
+.env
+*.env
+.env.*
+!.env.example
+
+# Python & Virtual Environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Local Databases & Logs
+*.sqlite3
+*.sqlite3-journal
+*.log
+
+# IDE & OS
+.vscode/settings.json
+.DS_Store
+Thumbs.db
+
+# Heavy docs, audit artifacts, archives & browser-unused dev compilers (keep GitHub/Render repo < 1 MB)
+*.docx
+*.html
+!frontend/index.html
+*.zip
+docs/
+CHAPTER_6_IMPLEMENTATION_AND_TESTING.md
+frontend/vendor/babel.min.js
+backend/_bandit_report.json
+backend/snyk_security_audit_report.json
+backend/load_test_*.py
