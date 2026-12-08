@@ -2,7 +2,7 @@
  * Workbox-compatible Offline-First Service Worker (§5.3.2 & §5.12.1)
  * Caches static shell & assessment bundles and triggers Background Sync when connectivity returns.
  */
-const CACHE_NAME = "nsp-sudan-pwa-v29";
+const CACHE_NAME = "nsp-sudan-pwa-v30";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
