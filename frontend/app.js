@@ -2166,6 +2166,7 @@ function App() {
       setExamStarted(false);
       setExamSecondsLeft(300);
       setExamTimerPaused(false);
+      setSelectedAnswer("");
     }
     if (activeScreen !== "S1") setIsLoginModalOpen(false);
     setShowAddInstForm(false);
@@ -3834,7 +3835,7 @@ function App() {
       ? 0
       : Number(Math.min(rawMatchScore, Math.max(0, verifiedContribution / totalWeightSum)).toFixed(2));
 
-  const [selectedAnswer, setSelectedAnswer] = useState("b");
+  const [selectedAnswer, setSelectedAnswer] = useState("");
   const [lastAttemptScore, setLastAttemptScore] = useState(null);
   const [verifyCodeInput, setVerifyCodeInput] = useState("SDN8842K91QP");
   const [verifyResult, setVerifyResult] = useState(null);
@@ -4194,6 +4195,11 @@ function App() {
 
   // التزكية والتوثيق الآلي للمهارة فور اجتياز الاختبار العملي المصحح بالخادم (Rubric Auto-Verification)
   const handleSubmitAssessment = async () => {
+    if (!selectedAnswer) {
+      setSyncMessage("يرجى اختيار إحدى الإجابات أولاً قبل تسليم الاختبار.");
+      setTimeout(() => setSyncMessage(""), 4000);
+      return;
+    }
     const score = selectedAnswer === "b" ? 95 : 55;
     const newLvl = score >= 75 ? 4 : 2;
     const targetSkillName = activeAssessmentSkillName || "السلامة المهنية";
@@ -7966,6 +7972,7 @@ function renderActiveScreen(ctx) {
                 className="btn btn-primary btn-glow-cta"
                 style={{ flex: 1, minHeight: "48px", fontSize: "0.96rem" }}
                 onClick={() => {
+                  ctx.setSelectedAnswer("");
                   ctx.setExamTimerPaused(false);
                   ctx.setExamStarted(true);
                 }}
@@ -8030,7 +8037,7 @@ function renderActiveScreen(ctx) {
             <span>{ctx.selectedAnswer ? "تم اختيار الإجابة ✓" : "بانتظار اختيارك"}</span>
           </div>
           <div className="hackerrank-progress-track">
-            <div className="hackerrank-progress-fill" style={{ width: ctx.selectedAnswer ? "100%" : "55%" }} />
+            <div className="hackerrank-progress-fill" style={{ width: ctx.selectedAnswer ? "100%" : "0%" }} />
           </div>
 
           <div style={{ background: "#F8FAF9", border: "1px solid #E2EAE8", borderRadius: "14px", padding: "1.2rem 1.35rem", marginBottom: "1.25rem" }}>
@@ -8075,7 +8082,13 @@ function renderActiveScreen(ctx) {
           </div>
 
           <div style={{ display: "flex", gap: "0.75rem", marginTop: "1.35rem", flexWrap: "wrap" }}>
-            <button className="btn btn-primary" style={{ flex: 1, minHeight: "46px" }} onClick={ctx.handleSubmitAssessment}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ flex: 1, minHeight: "46px", opacity: ctx.selectedAnswer ? 1 : 0.6, cursor: ctx.selectedAnswer ? "pointer" : "not-allowed" }}
+              disabled={!ctx.selectedAnswer}
+              onClick={ctx.handleSubmitAssessment}
+            >
               ✓ تسليم الإجابة واعتماد التقييم
             </button>
             <button className="btn btn-outline" style={{ minHeight: "46px" }} onClick={() => setActiveScreen("J2")}>
