@@ -47,6 +47,7 @@ from accounts.models import (
     User,
 )
 from assessments.models import JobSeeker_Skill, Skill
+from core.catalog import is_valid_specialization
 from sync.models import Notification
 
 
@@ -144,6 +145,14 @@ class RegisterView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        university = str(data.get("university", "")).strip()[:160]
+        specialization = str(data.get("specialization") or "computer_science").strip()
+        if role == "jobseeker" and not is_valid_specialization(specialization):
+            return Response(
+                {"code": "VALIDATION_ERROR", "message": "التخصص المحدد غير صالح."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         password = data.get("password") or secrets.token_urlsafe(24)
         region = data.get("region", "الخرطوم")
         email = data.get("email") or None
@@ -160,7 +169,7 @@ class RegisterView(APIView):
 
         # Create role-specific profile
         if role == "jobseeker":
-            JobSeeker.objects.create(
+            js_profile = JobSeeker.objects.create(
                 user=user,
                 full_name=data.get("full_name", "باحث عن عمل"),
                 birth_year=str(data.get("birth_year", "1998")),
@@ -172,7 +181,22 @@ class RegisterView(APIView):
                 internet_access=data.get("internet_access", "intermittent"),
                 languages=data.get("languages", ["العربية"]),
                 bio=data.get("bio", ""),
+                university=university,
+                specialization=specialization,
             )
+            # Auto-assign domain-matched initial skills for the chosen specialization
+            starter_skills = list(Skill.objects.filter(specialization=specialization).order_by("name_ar")[:3])
+            for sk in starter_skills:
+                JobSeeker_Skill.objects.get_or_create(
+                    jobseeker=js_profile,
+                    skill=sk,
+                    defaults={
+                        "level": 2,
+                        "years": 0,
+                        "source": "self",
+                        "verification_status": "unverified",
+                    },
+                )
         elif role == "employer":
             Employer.objects.create(
                 user=user,
@@ -216,6 +240,8 @@ class RegisterView(APIView):
                     "status": "pending_sudapass",
                     "message": "تم إنشاء الحساب. جاري التحويل إلى بوابة سوداباس (OpenID Connect)...",
                     "user_id": str(user.id),
+                    "university": university if role == "jobseeker" else "",
+                    "specialization": specialization if role == "jobseeker" else "",
                     "sudapass_authorize_url": f"/api/v1/auth/sudapass/callback?code={auth_code}&phone={phone}",
                     "sudapass_code": auth_code,
                 },
@@ -244,6 +270,8 @@ class RegisterView(APIView):
             "message": "تم إنشاء الحساب وإرسال رمز التحقق (OTP) عبر رسالة نصية قصيرة.",
             "user_id": str(user.id),
             "phone": phone,
+            "university": university if role == "jobseeker" else "",
+            "specialization": specialization if role == "jobseeker" else "",
         }
         if getattr(settings, "ALLOW_DEV_OTP_PREVIEW", False):
             resp_body["dev_otp_preview"] = raw_otp  # Local dev simulator only
@@ -996,6 +1024,8 @@ class MeProfileView(APIView):
         }
         if hasattr(user, "jobseeker_profile"):
             js = user.jobseeker_profile
+            payload["university"] = js.university
+            payload["specialization"] = js.specialization
             payload["jobseeker"] = {
                 "id": str(js.id),
                 "full_name": js.full_name,
@@ -1007,6 +1037,8 @@ class MeProfileView(APIView):
                 "internet_access": js.internet_access,
                 "languages": js.languages,
                 "bio": js.bio,
+                "university": js.university,
+                "specialization": js.specialization,
             }
         elif hasattr(user, "employer_profile"):
             emp = user.employer_profile
@@ -1089,6 +1121,16 @@ class MeProfileView(APIView):
 
         if hasattr(user, "jobseeker_profile"):
             js = user.jobseeker_profile
+            if "specialization" in data:
+                new_spec = str(data.get("specialization") or "").strip()
+                if not is_valid_specialization(new_spec):
+                    return Response(
+                        {"code": "VALIDATION_ERROR", "message": "التخصص المحدد غير صالح."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                js.specialization = new_spec
+            if "university" in data:
+                js.university = str(data.get("university") or "").strip()[:160]
             for field in (
                 "full_name",
                 "birth_year",
@@ -1117,8 +1159,14 @@ class MeProfileView(APIView):
             f"nsp_auth_user_{user.id}",
             f"nsp_login_user_{user.phone}",
             f"nsp_user_fullname_{user.id}",
+            f"nsp_me_job_recs_{user.id}",
+            f"nsp_me_gap_{user.id}_first_",
+            f"nsp_me_train_recs_{user.id}_first",
         ])
         return self.get(request)
+
+    def put(self, request):
+        return self.patch(request)
 
 
 class MeAccountDeleteView(APIView):

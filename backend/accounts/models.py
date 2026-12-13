@@ -127,6 +127,8 @@ class JobSeeker(models.Model):
     )
     languages = models.JSONField(default=list, blank=True)
     bio = models.TextField(blank=True, default="")
+    university = models.CharField(max_length=160, blank=True, default="")
+    specialization = models.CharField(max_length=60, db_index=True, default="computer_science")
 
     class Meta:
         db_table = "JobSeeker"

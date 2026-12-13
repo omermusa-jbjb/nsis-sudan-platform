@@ -14,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts.authentication import RolePermission
+from core.views import CatalogView, GlobalSearchView
 
 POSTGRESQL_16_SCHEMA_SQL = """
 -- Enable pg_trgm extension for Arabic flexible trigram search on Skill.name_ar (Table 5.12)
@@ -100,6 +101,10 @@ class SchemaOverviewView(APIView):
 
 urlpatterns = [
     path("schema/", SchemaOverviewView.as_view(), name="schema-overview"),
+    path("catalog/", CatalogView.as_view(), name="catalog"),
+    path("catalog", CatalogView.as_view(), name="catalog-noslash"),
+    path("search/", GlobalSearchView.as_view(), name="global-search"),
+    path("search", GlobalSearchView.as_view(), name="global-search-noslash"),
     path("", include("accounts.urls")),
     path("", include("assessments.urls")),
     path("", include("matching.urls")),

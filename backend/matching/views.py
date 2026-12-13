@@ -184,8 +184,10 @@ class MeSkillGapView(APIView):
             )
 
         vacancy_id = request.query_params.get("vacancy")
+        spec_param = (request.query_params.get("specialization") or request.query_params.get("domain") or "").strip()
+        target_spec = spec_param or getattr(js, "specialization", "") or ""
         extra_unknown = request.query_params.get("unknown_skill", "").strip()
-        cache_key = f"nsp_me_gap_{request.user.id}_{vacancy_id or 'first'}_{extra_unknown}"
+        cache_key = f"nsp_me_gap_{request.user.id}_{vacancy_id or 'first'}_{target_spec}_{extra_unknown}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
@@ -198,7 +200,7 @@ class MeSkillGapView(APIView):
         if vacancy_id:
             vacancy = get_object_or_404(vac_qs, id=vacancy_id)
         else:
-            vacancy = vac_qs.first()
+            vacancy = (vac_qs.filter(specialization=target_spec).first() if target_spec else None) or vac_qs.first()
             if not vacancy:
                 return Response(
                     {"code": "NOT_FOUND", "message": "لا توجد شواغر مفتوحة حالياً لحساب الفجوة."},
@@ -215,6 +217,9 @@ class MeSkillGapView(APIView):
         payload = {
             "vacancy_id": str(vacancy.id),
             "vacancy_title": vacancy.title,
+            "vacancy_title_ar": vacancy.title,
+            "vacancy_title_en": vacancy.title_en or vacancy.title,
+            "specialization": vacancy.specialization,
             "employer_name": vacancy.employer.org_name,
             "region": vacancy.region,
             "sector": vacancy.sector,
@@ -241,7 +246,8 @@ class MeTrainingRecommendationsView(APIView):
             )
 
         vacancy_id = request.query_params.get("vacancy")
-        cache_key = f"nsp_me_train_recs_{request.user.id}_{vacancy_id or 'first'}"
+        target_spec = getattr(js, "specialization", "") or ""
+        cache_key = f"nsp_me_train_recs_{request.user.id}_{vacancy_id or 'first'}_{target_spec}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
@@ -254,7 +260,7 @@ class MeTrainingRecommendationsView(APIView):
         vacancy = (
             get_object_or_404(vac_qs, id=vacancy_id)
             if vacancy_id
-            else vac_qs.first()
+            else ((vac_qs.filter(specialization=target_spec).first() if target_spec else None) or vac_qs.first())
         )
 
         cand_skills = _build_candidate_skill_vector(js)
@@ -325,7 +331,8 @@ class MeJobRecommendationsView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        cache_key = f"nsp_me_job_recs_{request.user.id}"
+        target_spec = getattr(js, "specialization", "") or ""
+        cache_key = f"nsp_me_job_recs_{request.user.id}_{target_spec}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
@@ -381,6 +388,10 @@ class MeJobRecommendationsView(APIView):
                     "recommendation_id": str(match_obj.id),
                     "vacancy_id": str(vac.id),
                     "vacancy_title": vac.title,
+                    "vacancy_title_ar": vac.title,
+                    "vacancy_title_en": vac.title_en or vac.title,
+                    "specialization": vac.specialization,
+                    "matches_specialization": bool(target_spec and vac.specialization == target_spec),
                     "employer_name": vac.employer.org_name,
                     "region": vac.region,
                     "sector": vac.sector,
@@ -398,6 +409,8 @@ class MeJobRecommendationsView(APIView):
                 }
             )
 
+        if target_spec:
+            enriched_results.sort(key=lambda item: (not item["matches_specialization"], -item["score"]))
         payload = {"results": enriched_results}
         cache.set(cache_key, payload, timeout=60)
         return Response(payload, status=status.HTTP_200_OK)

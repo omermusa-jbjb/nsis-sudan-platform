@@ -58,6 +58,7 @@ urlpatterns = [
     path("styles.css", serve_pwa_asset, {"filename": "styles.css"}, name="pwa-styles"),
     path("app.js", serve_pwa_asset, {"filename": "app.js"}, name="pwa-app-js"),
     path("app.compiled.js", serve_pwa_asset, {"filename": "app.compiled.js"}, name="pwa-app-compiled-js"),
+    path("i18n_and_domains.js", serve_pwa_asset, {"filename": "i18n_and_domains.js"}, name="pwa-i18n-domains-js"),
     path("sw.js", serve_pwa_asset, {"filename": "sw.js"}, name="pwa-sw-js"),
     path("manifest.json", serve_pwa_asset, {"filename": "manifest.json"}, name="pwa-manifest"),
     path("vendor/<path:filename>", serve_vendor_asset, name="pwa-vendor"),

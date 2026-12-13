@@ -43,8 +43,11 @@ CREATE TABLE IF NOT EXISTS "JobSeeker" (
     internet_access VARCHAR(25) NOT NULL DEFAULT 'intermittent'
         CONSTRAINT chk_js_internet_access CHECK (internet_access IN ('good','intermittent','offline_ussd')),
     languages JSONB NOT NULL DEFAULT '[]'::jsonb,
-    bio TEXT NOT NULL DEFAULT ''
+    bio TEXT NOT NULL DEFAULT '',
+    university VARCHAR(160) NOT NULL DEFAULT '',
+    specialization VARCHAR(60) NOT NULL DEFAULT 'computer_science'
 );
+CREATE INDEX IF NOT EXISTS idx_jobseeker_specialization ON "JobSeeker" (specialization);
 
 -- 3. جدول أصحاب العمل (Employer)
 CREATE TABLE IF NOT EXISTS "Employer" (
@@ -88,13 +91,16 @@ CREATE INDEX IF NOT EXISTS idx_otp_phone ON "OTP_Code" (phone);
 -- 7. جدول الكتالوج الوطني للمهارات (Skill)
 CREATE TABLE IF NOT EXISTS "Skill" (
     id UUID PRIMARY KEY,
+    code VARCHAR(80) NOT NULL DEFAULT '',
     name_ar VARCHAR(140) NOT NULL,
     name_en VARCHAR(140) NOT NULL DEFAULT '',
     category VARCHAR(80) NOT NULL,
+    specialization VARCHAR(60) NOT NULL DEFAULT '',
     parent_id UUID NULL REFERENCES "Skill"(id) ON DELETE SET NULL,
     is_informal BOOLEAN NOT NULL DEFAULT FALSE,
     description TEXT NOT NULL DEFAULT ''
 );
+CREATE INDEX IF NOT EXISTS idx_skill_specialization ON "Skill" (specialization);
 CREATE INDEX IF NOT EXISTS idx_skill_name_ar_trgm ON "Skill" USING GIN (name_ar gin_trgm_ops);
 
 -- 6. جدول التزكيات المجتمعية والمهنية (Attestation)
@@ -132,6 +138,10 @@ CREATE TABLE IF NOT EXISTS "Assessment" (
     id UUID PRIMARY KEY,
     skill_id UUID NOT NULL REFERENCES "Skill"(id) ON DELETE CASCADE,
     title VARCHAR(180) NOT NULL,
+    title_ar VARCHAR(180) NOT NULL DEFAULT '',
+    title_en VARCHAR(180) NOT NULL DEFAULT '',
+    specialization VARCHAR(60) NOT NULL DEFAULT '',
+    is_attestation BOOLEAN NOT NULL DEFAULT FALSE,
     type VARCHAR(20) NOT NULL DEFAULT 'practical'
         CONSTRAINT chk_assessment_type CHECK (type IN ('practical','quiz','project')),
     duration_min SMALLINT NOT NULL DEFAULT 15 CHECK (duration_min > 0),
@@ -163,6 +173,8 @@ CREATE TABLE IF NOT EXISTS "TrainingProgram" (
     id UUID PRIMARY KEY,
     center_id UUID NOT NULL REFERENCES "TrainingCenter"(id) ON DELETE CASCADE,
     title VARCHAR(180) NOT NULL,
+    title_en VARCHAR(180) NOT NULL DEFAULT '',
+    specialization VARCHAR(60) NOT NULL DEFAULT '',
     duration_weeks SMALLINT NOT NULL DEFAULT 2,
     duration_hours SMALLINT NOT NULL DEFAULT 12,
     mode VARCHAR(16) NOT NULL DEFAULT 'onsite'
@@ -203,9 +215,12 @@ CREATE TABLE IF NOT EXISTS "JobVacancy" (
     id UUID PRIMARY KEY,
     employer_id UUID NOT NULL REFERENCES "Employer"(id) ON DELETE CASCADE,
     title VARCHAR(180) NOT NULL,
+    title_en VARCHAR(180) NOT NULL DEFAULT '',
     description TEXT NOT NULL DEFAULT '',
+    description_en TEXT NOT NULL DEFAULT '',
     region VARCHAR(80) NOT NULL DEFAULT 'الخرطوم',
     sector VARCHAR(80) NOT NULL,
+    specialization VARCHAR(60) NOT NULL DEFAULT '',
     status VARCHAR(16) NOT NULL DEFAULT 'open'
         CONSTRAINT chk_vacancy_status CHECK (status IN ('draft','open','closed')),
     published_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

@@ -1848,10 +1848,83 @@ const AR_TO_EN_FRAGMENTS = [
   ["ذكر", "Male"],
   ["أنثى", "Female"],
   ["غير محدد", "Unspecified"],
+  ["دبلوم تقني / معهد حرفي", "Technical Diploma / Vocational Institute"],
+  ["ثانوي فني / صناعي", "Technical / Industrial Secondary"],
+  ["تلمذة حرفية ميدانية (بدون مؤهل رسمي)", "Field Craft Apprenticeship (No Formal Degree)"],
+  ["دراسات عليا", "Postgraduate Studies"],
+  ["طالب جامعي / خريج حديث", "University Student / Fresh Graduate"],
+  ["بكالوريوس هندسة / تقنية", "B.Sc. Engineering / Technology"],
+  ["مؤسسة مشغّلة", "Hiring Organization"],
+  ["مركز تدريب معتمد", "Accredited Training Center"],
+  ["مرشد مجتمعي معتمد", "Certified Community Attestor"],
+  ["محلل حكومي", "Government Analyst"],
+  ["مدير النظام", "System Administrator"],
+  ["غير مسجلة (أطمح لتعلمها)", "Not Registered (Aspirational)"],
+  ["غير مسجلة", "Not Registered"],
+  ["تأسيسي", "Foundational"],
+  ["مبتدئ", "Beginner"],
+  ["جيد", "Good"],
+  ["متقدم", "Advanced"],
+  ["خبير معتمد", "Certified Expert"],
+  ["خبير", "Expert"],
+  ["تطوير أساسي", "Core Development"],
+  ["تحسين جزئي", "Partial Improvement"],
+  ["جاهز ✓", "Ready ✓"],
+  ["قريب", "Close"],
+  ["اجتياز ✓", "Passed ✓"],
+  ["تحسين", "Improve"],
+  ["جاهزية المسار", "Pathway Readiness"],
+  ["نسبة التطابق", "Match Rate"],
+  ["ثقة المطابقة", "Match Confidence"],
+  ["تزكية آلية باختبار عملي للمهارة", "Automated Practical Skill Verification"],
+  ["بانتظار التوثيق", "Pending Verification"],
+  ["مهارة طموحة — توجّه للتدريب", "Aspirational Skill — Training Recommended"],
+  ["مستخلصة من السيرة الذاتية (بانتظار التقييم)", "Extracted from CV (Pending Assessment)"],
+  ["إقرار ذاتي (بانتظار التوثيق)", "Self-Declared (Pending Verification)"],
+  ["مقيّمة ومزكّاة آلياً ✓", "Auto-Assessed & Verified ✓"],
+  ["شهادة مركز تدريب ✓", "Training Center Certificate ✓"],
+  ["مزكّاة مجتمعياً ✓", "Community Attested ✓"],
+  ["تزكية مرشد", "Mentor Attested"],
+  ["سوداباس + شهادة", "SudaPass + Certificate"],
+  ["تقييم عملي", "Practical Assessment"],
+  ["معتمد وطنياً ✓", "Nationally Accredited ✓"],
+  ["معتمد ✓", "Accredited ✓"],
+  ["عملية موثقة", "Verified Operation"],
+  ["مجتاز ✓", "Passed ✓"],
+  ["فشل ❌", "Failed ❌"],
+  ["مطابق ✓", "Compliant ✓"],
+  ["مكتملة ✓", "Complete ✓"],
+  ["مهارة مهنية", "Professional Skill"],
+  ["الخرطوم", "Khartoum"],
+  ["الجزيرة", "Gezira"],
+  ["البحر الأحمر", "Red Sea"],
+  ["كسلا", "Kassala"],
+  ["القضارف", "Gedaref"],
+  ["سنار", "Sennar"],
+  ["النيل الأبيض", "White Nile"],
+  ["النيل الأزرق", "Blue Nile"],
+  ["الشمالية", "Northern"],
+  ["نهر النيل", "River Nile"],
+  ["شمال كردفان", "North Kordofan"],
+  ["جنوب كردفان", "South Kordofan"],
+  ["غرب كردفان", "West Kordofan"],
+  ["شمال دارفور", "North Darfur"],
+  ["جنوب دارفور", "South Darfur"],
+  ["غرب دارفور", "West Darfur"],
+  ["وسط دارفور", "Central Darfur"],
+  ["شرق دارفور", "East Darfur"],
 ];
+
+if (typeof window !== "undefined" && window.NSIS_I18N && Array.isArray(window.NSIS_I18N.extra_ar_to_en)) {
+  AR_TO_EN_FRAGMENTS.push(...window.NSIS_I18N.extra_ar_to_en);
+}
 
 // Sort fragments longest-first so full sentences translate before substrings
 AR_TO_EN_FRAGMENTS.sort((a, b) => b[0].length - a[0].length);
+
+function escapeRegexForI18n(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 function translateStringToEn(str) {
   if (CURRENT_APP_LANG !== "en" || typeof str !== "string" || !str.trim()) {
@@ -1864,7 +1937,11 @@ function translateStringToEn(str) {
   let out = str;
   for (let i = 0; i < AR_TO_EN_FRAGMENTS.length; i++) {
     const [ar, en] = AR_TO_EN_FRAGMENTS[i];
-    if (out.includes(ar)) {
+    if (!ar || !out.includes(ar)) continue;
+    if (ar.length <= 12 && /^[\u0600-\u06FF]+$/.test(ar)) {
+      const re = new RegExp(`(^|[^\\u0600-\\u06FF])${escapeRegexForI18n(ar)}(?=[^\\u0600-\\u06FF]|$)`, "g");
+      out = out.replace(re, `$1${en}`);
+    } else {
       out = out.split(ar).join(en);
     }
   }
@@ -1896,6 +1973,120 @@ React.createElement = function (type, props, ...children) {
   }
   return _origCreateElement.apply(this, [type, props, ...children]);
 };
+
+// ---------------------------------------------------------------------------
+// 0-ب. دوال المساعدة الثنائية اللغة وإدارة التخصصات العشرة وبنوك الأسئلة
+// ---------------------------------------------------------------------------
+function tBi(arText, enText) {
+  return CURRENT_APP_LANG === "en" ? (enText != null ? enText : translateStringToEn(arText)) : arText;
+}
+
+function getNsisI18n(lang) {
+  const effective = lang || CURRENT_APP_LANG || "ar";
+  if (typeof window !== "undefined" && typeof window.nsisGetT === "function") {
+    return window.nsisGetT(effective);
+  }
+  if (typeof window !== "undefined" && window.NSIS_I18N) {
+    return window.NSIS_I18N[effective === "en" ? "en" : "ar"] || {};
+  }
+  return {};
+}
+
+function getUniversitiesCatalog() {
+  if (typeof window !== "undefined" && window.NSIS_CATALOG && Array.isArray(window.NSIS_CATALOG.universities)) {
+    return window.NSIS_CATALOG.universities;
+  }
+  return [];
+}
+
+function getSpecializationsCatalog() {
+  if (typeof window !== "undefined" && window.NSIS_CATALOG && Array.isArray(window.NSIS_CATALOG.specializations)) {
+    return window.NSIS_CATALOG.specializations;
+  }
+  return [];
+}
+
+function getSpecializationMeta(code) {
+  const list = getSpecializationsCatalog();
+  return list.find((s) => s.code === code) || list[0] || {
+    code: "computer_science",
+    name_ar: "علوم الحاسوب وتقنية المعلومات",
+    name_en: "Computer Science & IT",
+    icon: "💻",
+    sector_ar: "التقنية والبرمجيات",
+    sector_en: "Software & Information Technology",
+    skills: [],
+  };
+}
+
+function getDomainBankForSpec(code) {
+  if (typeof window !== "undefined" && typeof window.nsisGetDomainBank === "function") {
+    return window.nsisGetDomainBank(code);
+  }
+  if (typeof window !== "undefined" && window.NSIS_DOMAIN_BANKS) {
+    return window.NSIS_DOMAIN_BANKS[code] || window.NSIS_DOMAIN_BANKS.computer_science || null;
+  }
+  return null;
+}
+
+function buildDomainStarterSkills(specCode) {
+  const spec = getSpecializationMeta(specCode);
+  const items = Array.isArray(spec.skills) ? spec.skills.slice(0, 3) : [];
+  return items.map((sk) => ({
+    id: `sk-${spec.code}-${sk.code}`,
+    code: sk.code,
+    specialization: spec.code,
+    name_ar: sk.name_ar,
+    name_en: sk.name_en,
+    category: sk.category_ar || sk.category || spec.sector_ar,
+    category_en: sk.category_en || sk.category || spec.sector_en,
+    level: 2,
+    years: 1,
+    source: "self",
+    verification_status: "إقرار ذاتي (بانتظار التقييم)",
+    is_informal: Boolean(sk.is_informal),
+  }));
+}
+
+function convertDomainJobToTrack(job, bankCourses) {
+  const courses = Array.isArray(bankCourses) ? bankCourses : [];
+  const reqSkills = Array.isArray(job.required_skills) ? job.required_skills : (Array.isArray(job.required) ? job.required : []);
+  return {
+    id: job.id,
+    key: job.key || job.id,
+    specialization: job.specialization || "computer_science",
+    title: job.title_ar || job.title,
+    title_ar: job.title_ar || job.title,
+    title_en: job.title_en || job.title,
+    org: job.org_ar || job.org || job.employer_name,
+    org_ar: job.org_ar || job.org || job.employer_name,
+    org_en: job.org_en || job.org || job.employer_name,
+    sector: job.sector_ar || job.sector,
+    sector_ar: job.sector_ar || job.sector,
+    sector_en: job.sector_en || job.sector,
+    region: job.state_ar || job.region || "الخرطوم",
+    region_en: job.state_en || translateStringToEn(job.state_ar || job.region || "الخرطوم"),
+    status: "open",
+    required: reqSkills.map((rs, idx) => {
+      const matchedCourse = courses.find((c) => c.skill_ar === rs.name_ar) || courses[idx % Math.max(1, courses.length)] || {};
+      return {
+        code: rs.code || "",
+        name_ar: rs.name_ar,
+        name_en: rs.name_en || translateStringToEn(rs.name_ar),
+        category: job.sector_ar || job.sector || "التخصص",
+        category_en: job.sector_en || job.sector || "Specialization",
+        req_level: rs.req_level || 4,
+        weight: rs.weight || 0.33,
+        is_mandatory: rs.is_mandatory !== false,
+        is_informal: Boolean(rs.is_informal),
+        course_title: rs.course_title || matchedCourse.title_ar || `دورة تأهيل ${rs.name_ar}`,
+        course_title_en: rs.course_title_en || matchedCourse.title_en || `Training: ${rs.name_en || rs.name_ar}`,
+        course_provider: rs.course_provider || matchedCourse.provider_ar || "جامعة السودان للعلوم والتكنولوجيا (SUST)",
+        course_provider_en: rs.course_provider_en || matchedCourse.provider_en || "Sudan University of Science & Technology (SUST)",
+      };
+    }),
+  };
+}
 
 // ---------------------------------------------------------------------------
 // 1. توليد UUIDv7 محلياً في المتصفح وفق RFC 9562 (§5.8.1 & §5.12.1)
@@ -2158,30 +2349,60 @@ function App() {
   const [showAddInstForm, setShowAddInstForm] = useState(false);
   const [showAddSkillForm, setShowAddSkillForm] = useState(false);
 
+  // NSIS 2.0 State: Guide Modal, ConfirmDeleteModal, Live Search, Multi-Question Domain Exams
+  const [isGuideModalOpen, setIsGuideModalOpen] = useState(false);
+  const [guideActiveTab, setGuideActiveTab] = useState("about");
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState(null);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [userSpecialization, setUserSpecialization] = useState("computer_science");
+  const [activeAssessmentObj, setActiveAssessmentObj] = useState(null);
+  const [examQuestionIdx, setExamQuestionIdx] = useState(0);
+  const [examAnswers, setExamAnswers] = useState({});
+  const [activeAttemptId, setActiveAttemptId] = useState(null);
+  const [apiAssessments, setApiAssessments] = useState([]);
+  const [apiDomainJobs, setApiDomainJobs] = useState([]);
+  const [apiDomainCourses, setApiDomainCourses] = useState([]);
+  const [catalogUniversities, setCatalogUniversities] = useState(() => getUniversitiesCatalog());
+
   useEffect(() => {
     if (activeScreen === "S2") setRegWizardStep(1);
     if (activeScreen === "A3") setA2Tab("fairness");
     if (activeScreen === "A2") setA2Tab("skills");
     if (activeScreen === "J4") {
       setExamStarted(false);
-      setExamSecondsLeft(300);
       setExamTimerPaused(false);
       setSelectedAnswer("");
+      setExamQuestionIdx(0);
+      setExamAnswers({});
+      setActiveAttemptId(null);
+      const bank = getDomainBankForSpec(userSpecialization);
+      const defaultExam = activeAssessmentObj && activeAssessmentObj.specialization === userSpecialization
+        ? activeAssessmentObj
+        : (bank && bank.practical) || null;
+      setExamSecondsLeft(((defaultExam && defaultExam.duration_min) || 10) * 60);
     }
     if (activeScreen !== "S1") setIsLoginModalOpen(false);
     setShowAddInstForm(false);
     setShowAddSkillForm(false);
     setSidebarFilter("");
+    setSearchDropdownOpen(false);
   }, [activeScreen]);
 
   useEffect(() => {
-    if (!isLoginModalOpen) return undefined;
+    if (!isLoginModalOpen && !isGuideModalOpen && !deleteConfirm) return undefined;
     const onKeyDown = (e) => {
-      if (e.key === "Escape") setIsLoginModalOpen(false);
+      if (e.key === "Escape") {
+        setIsLoginModalOpen(false);
+        setIsGuideModalOpen(false);
+        setDeleteConfirm(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isLoginModalOpen]);
+  }, [isLoginModalOpen, isGuideModalOpen, deleteConfirm]);
 
   useEffect(() => {
     if (activeScreen !== "S1" && activeScreen !== "S2") return undefined;
@@ -2232,6 +2453,8 @@ function App() {
       role: "jobseeker",
       region: "الخرطوم",
       institution: "جامعة السودان للعلوم والتكنولوجيا (SUST)",
+      university: "جامعة السودان للعلوم والتكنولوجيا (SUST)",
+      specialization: "electrical_engineering",
       education_level: "بكالوريوس هندسة / تقنية",
       gender: "ذكر",
       is_displaced: false,
@@ -2254,7 +2477,9 @@ function App() {
       password: "JobSeeker@2026",
       role: "jobseeker",
       region: "كسلا",
-      institution: "جامعة كسلا (University of Kassala)",
+      institution: "جامعة كسلا",
+      university: "جامعة كسلا",
+      specialization: "solar_renewable",
       education_level: "بكالوريوس هندسة / تقنية",
       gender: "أنثى",
       is_displaced: true,
@@ -2277,7 +2502,9 @@ function App() {
       password: "JobSeeker@2026",
       role: "jobseeker",
       region: "الجزيرة",
-      institution: "مركز التدريب المهني — ود مدني",
+      institution: "الكليات التقنية ومعاهد التدريب المهني (KOICA / NCTVTA)",
+      university: "الكليات التقنية ومعاهد التدريب المهني (KOICA / NCTVTA)",
+      specialization: "vocational_crafts",
       education_level: "دبلوم تقني / معهد حرفي",
       gender: "ذكر",
       is_displaced: true,
@@ -2300,7 +2527,9 @@ function App() {
       password: "JobSeeker@2026",
       role: "jobseeker",
       region: "البحر الأحمر",
-      institution: "كلية بورتسودان التقنية",
+      institution: "جامعة البحر الأحمر — بورتسودان",
+      university: "جامعة البحر الأحمر — بورتسودان",
+      specialization: "computer_science",
       education_level: "دبلوم تقني / معهد حرفي",
       gender: "ذكر",
       is_displaced: false,
@@ -2311,7 +2540,11 @@ function App() {
       doc_name_matched: true,
       selfies_3angles_verified: true,
       contact_status: "none",
-      user_skills: ["صيانة الحاسوب والشبكات", "إدخال وتحليل البيانات"],
+      user_skills: [
+        "تطوير البرمجيات والخوارزميات (Python / JS)",
+        "تصميم قواعد البيانات ولغة SQL",
+        "شبكات الحاسوب وبروتوكولات الإنترنت",
+      ],
     },
     {
       id: "30010492811",
@@ -2765,7 +2998,8 @@ function App() {
   const [regPassword, setRegPassword] = useState("");
   const [regRole, setRegRole] = useState("jobseeker");
   const [regRegion, setRegRegion] = useState("الخرطوم");
-  const [regInstitution, setRegInstitution] = useState("جامعة الخرطوم (University of Khartoum)");
+  const [regInstitution, setRegInstitution] = useState("جامعة الخرطوم");
+  const [regSpecialization, setRegSpecialization] = useState("computer_science");
   const [regEducation, setRegEducation] = useState("بكالوريوس هندسة / تقنية");
   const [regChannel, setRegChannel] = useState("ekyc_biometric");
   const [regBirthYear, setRegBirthYear] = useState("1999");
@@ -3143,40 +3377,163 @@ function App() {
   const [newSkillYears, setNewSkillYears] = useState(2);
   const [newSkillInformal, setNewSkillInformal] = useState(true);
 
-  // دالة بناء المهارات المعزولة لكل مستخدم بشكل مستقل تماماً لمنع تداخل جلسات المستخدمين
-  const buildIsolatedSkillsForUser = (targetAcc, isNewUser = false) => {
-    if (!targetAcc || targetAcc.role !== "jobseeker" || isNewUser) {
+  // دالة بناء المهارات المعزولة لكل مستخدم ولكل تخصص بشكل مستقل تماماً لمنع تداخل جلسات المستخدمين أو التخصصات
+  const buildIsolatedSkillsForUser = (targetAcc, isNewUser = false, explicitSpec = "") => {
+    if (!targetAcc || targetAcc.role !== "jobseeker") {
       return [];
     }
-    const perUserKey = `nsp_user_skills_v3_${targetAcc.id || targetAcc.phone}`;
+    const spec = explicitSpec || targetAcc.specialization || "computer_science";
+    if (isNewUser) {
+      return buildDomainStarterSkills(spec);
+    }
+    const perUserSpecKey = `nsp_user_skills_v4_${targetAcc.id || targetAcc.phone}_${spec}`;
     try {
-      const savedPerUser = localStorage.getItem(perUserKey);
-      if (savedPerUser) {
-        const parsed = JSON.parse(savedPerUser);
+      const savedPerSpec = localStorage.getItem(perUserSpecKey);
+      if (savedPerSpec) {
+        const parsed = JSON.parse(savedPerSpec);
         if (Array.isArray(parsed)) return parsed;
       }
     } catch (_) {}
-    if (targetAcc.phone === "+249912300001") {
+    if (targetAcc.phone === "+249912300001" && spec === "electrical_engineering") {
       return [
-        { id: "s1", name_ar: "الصيانة الكهربائية", category: "الكهرباء والطاقة", level: 3, years: 3, source: "assessed", verification_status: "مقيّمة ومزكّاة آلياً ✓", is_informal: true },
-        { id: "s2", name_ar: "السباكة والتمديدات", category: "البناء والتشييد", level: 4, years: 5, source: "certified", verification_status: "شهادة مركز تدريب ✓", is_informal: true },
-        { id: "s3", name_ar: "قراءة المخططات الفنية", category: "الهندسة", level: 1, years: 1, source: "self", verification_status: "إقرار ذاتي", is_informal: false },
-        { id: "s4", name_ar: "السلامة المهنية", category: "السلامة", level: 2, years: 2, source: "attested", verification_status: "مزكّاة مجتمعياً ✓", is_informal: false },
+        { id: "s1", specialization: "electrical_engineering", name_ar: "الصيانة الكهربائية وتشخيص الأعطال", name_en: "Electrical Maintenance & Fault Diagnostics", category: "الكهرباء والطاقة", level: 3, years: 3, source: "assessed", verification_status: "مقيّمة ومزكّاة آلياً ✓", is_informal: true },
+        { id: "s2", specialization: "electrical_engineering", name_ar: "قراءة المخططات الكهربائية القياسية (IEC)", name_en: "IEC Electrical Blueprint Reading", category: "الهندسة الكهربائية", level: 1, years: 1, source: "self", verification_status: "إقرار ذاتي", is_informal: false },
+        { id: "s3", specialization: "electrical_engineering", name_ar: "السلامة الكهربائية وعزل مصادر الطاقة (LOTO)", name_en: "Electrical Safety & Lockout/Tagout (LOTO)", category: "السلامة المهنية", level: 2, years: 2, source: "attested", verification_status: "مزكّاة مجتمعياً ✓", is_informal: false },
       ];
     }
-    if (Array.isArray(targetAcc.user_skills) && targetAcc.user_skills.length > 0) {
-      return targetAcc.user_skills.map((skName, idx) => ({
-        id: `sk-${targetAcc.id}-${idx}`,
-        name_ar: skName,
-        category: "مهارة مهنية",
-        level: 3,
-        years: 2,
-        source: targetAcc.verification_method === "attestation" ? "attested" : "assessed",
-        verification_status: targetAcc.verification_method === "attestation" ? "مزكّاة مجتمعياً ✓" : "مقيّمة ومزكّاة آلياً ✓",
-        is_informal: true,
-      }));
+    if (Array.isArray(targetAcc.user_skills) && targetAcc.user_skills.length > 0 && (!targetAcc.specialization || targetAcc.specialization === spec)) {
+      const specMeta = getSpecializationMeta(spec);
+      return targetAcc.user_skills.map((skName, idx) => {
+        const matched = (specMeta.skills || []).find((m) => m.name_ar === skName || m.name_en === skName);
+        return {
+          id: `sk-${targetAcc.id}-${idx}`,
+          code: matched ? matched.code : "",
+          specialization: spec,
+          name_ar: matched ? matched.name_ar : skName,
+          name_en: matched ? matched.name_en : translateStringToEn(skName),
+          category: (matched && (matched.category_ar || matched.category)) || specMeta.sector_ar,
+          category_en: (matched && (matched.category_en || matched.category)) || specMeta.sector_en,
+          level: 3,
+          years: 2,
+          source: targetAcc.verification_method === "attestation" ? "attested" : "assessed",
+          verification_status: targetAcc.verification_method === "attestation" ? "مزكّاة مجتمعياً ✓" : "مقيّمة ومزكّاة آلياً ✓",
+          is_informal: matched ? Boolean(matched.is_informal) : false,
+        };
+      });
     }
-    return [];
+    return buildDomainStarterSkills(spec);
+  };
+
+  // جلب بيانات التخصص النشط من الخادم عند توفر الاتصال والتوكن مع احتياطي محلي فوري من NSIS_DOMAIN_BANKS
+  const fetchDomainDataForSpec = async (specCode, accessTokenOverride = "") => {
+    const token = accessTokenOverride || (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("nsp_jwt_access") : "") || "";
+    if (isOffline || !token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const [assRes, jobRes, crsRes] = await Promise.all([
+        fetch(`/api/v1/assessments/?specialization=${encodeURIComponent(specCode)}`, { headers }).catch(() => null),
+        fetch(`/api/v1/jobs/?specialization=${encodeURIComponent(specCode)}`, { headers }).catch(() => null),
+        fetch(`/api/v1/training/courses/?specialization=${encodeURIComponent(specCode)}`, { headers }).catch(() => null),
+      ]);
+      if (assRes && assRes.ok) {
+        const d = await assRes.json();
+        const rows = Array.isArray(d.results) ? d.results : (Array.isArray(d) ? d : []);
+        setApiAssessments(rows.filter((a) => !a.specialization || a.specialization === specCode));
+      }
+      if (jobRes && jobRes.ok) {
+        const d = await jobRes.json();
+        const rows = Array.isArray(d.results) ? d.results : (Array.isArray(d) ? d : []);
+        setApiDomainJobs(rows.filter((j) => !j.specialization || j.specialization === specCode));
+      }
+      if (crsRes && crsRes.ok) {
+        const d = await crsRes.json();
+        const rows = Array.isArray(d.results) ? d.results : (Array.isArray(d) ? d : []);
+        setApiDomainCourses(rows.filter((c) => !c.specialization || c.specialization === specCode));
+      }
+    } catch (_) {}
+  };
+
+  // تبديل التخصص الأكاديمي/المهني مع التحديث الفوري لكافة المهارات والتقييمات والدورات والوظائف
+  const handleSpecializationChange = async (newSpec, newUniversityOverride = null) => {
+    const spec = newSpec || "computer_science";
+    const uni = newUniversityOverride !== null ? newUniversityOverride : selectedInstitution;
+    const specMeta = getSpecializationMeta(spec);
+    const bank = getDomainBankForSpec(spec);
+
+    setUserSpecialization(spec);
+    setAcademicSpecialization(specMeta.name_ar);
+    setSelectedInstitution(uni);
+    setActiveAssessmentObj((bank && bank.practical) || null);
+    setActiveAssessmentSkillName((specMeta.skills && specMeta.skills[0] && specMeta.skills[0].name_ar) || specMeta.name_ar);
+    setExamStarted(false);
+    setExamAnswers({});
+    setExamQuestionIdx(0);
+
+    if (bank && Array.isArray(bank.jobs) && bank.jobs.length > 0) {
+      setTargetTrackKey(bank.jobs[0].id);
+    }
+
+    const updatedSkills = buildIsolatedSkillsForUser({ ...currentUser, specialization: spec }, false, spec);
+    setSkills(updatedSkills);
+
+    const updatedUser = {
+      ...currentUser,
+      specialization: spec,
+      university: uni,
+      institution: uni,
+    };
+    setCurrentUser(updatedUser);
+    updateRegisteredAccounts((prev) =>
+      prev.map((acc) => (acc.phone === currentUser.phone ? { ...acc, specialization: spec, university: uni, institution: uni } : acc))
+    );
+
+    const token = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("nsp_jwt_access") : "") || "";
+    if (!isOffline && token) {
+      try {
+        await fetch("/api/v1/auth/profile/", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ university: uni, specialization: spec }),
+        });
+      } catch (_) {}
+    }
+    fetchDomainDataForSpec(spec, token);
+    const specLabel = CURRENT_APP_LANG === "en" ? specMeta.name_en : specMeta.name_ar;
+    setSyncMessage(
+      CURRENT_APP_LANG === "en"
+        ? `✓ Active specialization updated to "${specLabel}" — skills, assessments, courses & jobs tailored.`
+        : `✓ تم تحديث التخصص النشط إلى «${specLabel}» وتحديث المهارات والاختبارات والدورات والوظائف فوراً.`
+    );
+    setTimeout(() => setSyncMessage(""), 5000);
+  };
+
+  const handleUniversityChange = async (newUni) => {
+    setSelectedInstitution(newUni);
+    const updatedUser = { ...currentUser, university: newUni, institution: newUni };
+    setCurrentUser(updatedUser);
+    updateRegisteredAccounts((prev) =>
+      prev.map((acc) => (acc.phone === currentUser.phone ? { ...acc, university: newUni, institution: newUni } : acc))
+    );
+    const token = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("nsp_jwt_access") : "") || "";
+    if (!isOffline && token) {
+      try {
+        await fetch("/api/v1/auth/profile/", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ university: newUni, specialization: userSpecialization }),
+        });
+      } catch (_) {}
+    }
+  };
+
+  // دالة تأكيد الحذف الموحدة (ConfirmDeleteModal) لجميع عمليات الحذف
+  const requestDelete = ({ title, message, itemName, onConfirm }) => {
+    setDeleteConfirm({
+      title: title || null,
+      message: message || null,
+      itemName: itemName || "",
+      onConfirm,
+    });
   };
 
   // دالة تطهير الجلسة السابقة وتحميل بيانات الحساب الجديد المعزولة بالكامل
@@ -3190,6 +3547,11 @@ function App() {
         sessionStorage.setItem("nsp_jwt_access", accessToken);
       }
     } catch (_) {}
+    const spec = (targetAcc && targetAcc.specialization) || "computer_science";
+    const uni = (targetAcc && (targetAcc.university || targetAcc.institution)) || "جامعة الخرطوم";
+    const specMeta = getSpecializationMeta(spec);
+    const bank = getDomainBankForSpec(spec);
+
     setShowRawNationalId(false);
     setLastAttemptScore(null);
     setVerifyResult(null);
@@ -3202,17 +3564,27 @@ function App() {
     setKycDocNameOnPaper("");
     setKycDocNumberOnPaper("");
     setNewSkillName("");
-    setCurrentUser(targetAcc);
-    const isolatedSkills = buildIsolatedSkillsForUser(targetAcc, isNewUser);
+    setUserSpecialization(spec);
+    setAcademicSpecialization(specMeta.name_ar);
+    setSelectedInstitution(uni);
+    setActiveAssessmentObj((bank && bank.practical) || null);
+    setActiveAssessmentSkillName((specMeta.skills && specMeta.skills[0] && specMeta.skills[0].name_ar) || specMeta.name_ar);
+    if (bank && Array.isArray(bank.jobs) && bank.jobs.length > 0) {
+      setTargetTrackKey(bank.jobs[0].id);
+    }
+    const normalizedAcc = { ...targetAcc, specialization: spec, university: uni, institution: uni };
+    setCurrentUser(normalizedAcc);
+    const isolatedSkills = buildIsolatedSkillsForUser(normalizedAcc, isNewUser, spec);
     setSkills(isolatedSkills);
-    if (targetAcc && targetAcc.institution) setSelectedInstitution(targetAcc.institution);
     if (targetAcc && targetAcc.education_level) setEducationLevel(targetAcc.education_level);
+    fetchDomainDataForSpec(spec, accessToken);
   };
 
-  const navigateToRoleHome = (roleKey, isNewUser = false) => {
+  const navigateToRoleHome = (roleKey, isNewUser = false, newSpec = "") => {
     if (roleKey === "jobseeker" && isNewUser) {
+      const spec = newSpec || regSpecialization || userSpecialization || "computer_science";
       setIsNewUserOnboarding(true);
-      setSkills([]);
+      setSkills(buildDomainStarterSkills(spec));
       setEducationLevel(regEducation || "طالب جامعي / خريج حديث");
       setYearsExperience(0);
       setActiveRole("jobseeker");
@@ -3297,7 +3669,7 @@ function App() {
 
     // البحث عن الحساب باسم المستخدم أو الرقم الوطني السوداني أو الاسم الكامل أو رقم الهاتف
     const idLower = identifierClean.toLowerCase();
-    const foundLocal = registeredAccounts.find(
+    let foundLocal = registeredAccounts.find(
       (acc) =>
         (acc.username && acc.username.toLowerCase() === idLower) ||
         acc.national_id === identifierClean ||
@@ -3306,29 +3678,80 @@ function App() {
         acc.full_name === identifierClean
     );
 
-    if (!foundLocal || foundLocal.password !== passToUse) {
+    let issuedAccess = "";
+    let backendUser = null;
+    if (!foundLocal) {
+      try {
+        const resp = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: identifierClean, username: identifierClean, password: passToUse }),
+        });
+        if (resp.ok) {
+          const tokData = await resp.json();
+          issuedAccess = tokData.access || "";
+          backendUser = tokData.user || null;
+        }
+      } catch (_) {}
+      if (backendUser) {
+        foundLocal = {
+          id: backendUser.id || identifierClean,
+          national_id: backendUser.national_id || "19980415231",
+          username: backendUser.username || identifierClean,
+          alias_code: backendUser.alias_code || "#A-1088",
+          full_name: backendUser.full_name || identifierClean,
+          phone: backendUser.phone || identifierClean,
+          password: passToUse,
+          role: backendUser.role || "jobseeker",
+          region: backendUser.region || "الخرطوم",
+          institution: backendUser.university || "جامعة الخرطوم",
+          university: backendUser.university || "جامعة الخرطوم",
+          specialization: backendUser.specialization || "computer_science",
+          education_level: backendUser.education_level || "بكالوريوس هندسة / تقنية",
+          verification_method: "ekyc_biometric",
+          is_verified: true,
+          contact_status: "none",
+          user_skills: [],
+        };
+        updateRegisteredAccounts((prev) => [foundLocal, ...prev]);
+      }
+    }
+
+    if (!foundLocal || (!backendUser && foundLocal.password !== passToUse)) {
       const nextFails = currentFails + 1;
       setFailedAttemptsMap({ ...failedAttemptsMap, [identifierClean]: nextFails });
       appendAuditLog("AUTH_LOGIN_FAILED", identifierClean, `فشل التحقق من الرقم السري (المحاولة ${nextFails} من 5)`);
       setAuthBanner({
         type: "error",
-        text: `❌ اسم المستخدم أو الرقم السري غير صحيح. المحاولات المتبقية قبل القفل الأمني: ${Math.max(0, 5 - nextFails)}`,
+        text: tBi(
+          `❌ اسم المستخدم أو الرقم السري غير صحيح. المحاولات المتبقية قبل القفل الأمني: ${Math.max(0, 5 - nextFails)}`,
+          `❌ Invalid username or password. Remaining attempts before lockout: ${Math.max(0, 5 - nextFails)}`
+        ),
       });
       return;
     }
 
-    let issuedAccess = "";
-    try {
-      const resp = await fetch("/api/v1/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone: foundLocal.phone, password: passToUse }),
-      });
-      if (resp.ok) {
-        const tokData = await resp.json();
-        issuedAccess = tokData.access || "";
-      }
-    } catch (_) {}
+    if (!issuedAccess) {
+      try {
+        const resp = await fetch("/api/v1/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: foundLocal.phone, password: passToUse }),
+        });
+        if (resp.ok) {
+          const tokData = await resp.json();
+          issuedAccess = tokData.access || "";
+          if (tokData.user) {
+            foundLocal = {
+              ...foundLocal,
+              university: tokData.user.university || foundLocal.university || foundLocal.institution,
+              institution: tokData.user.university || foundLocal.institution,
+              specialization: tokData.user.specialization || foundLocal.specialization || "computer_science",
+            };
+          }
+        }
+      } catch (_) {}
+    }
 
     setFailedAttemptsMap({ ...failedAttemptsMap, [identifierClean]: 0 });
     resetPreviousSessionAndLoadAccount(foundLocal, false, issuedAccess);
@@ -3342,7 +3765,12 @@ function App() {
       `${foundLocal.username || foundLocal.phone} (ID:${maskNationalId(foundLocal.national_id, false)})`,
       `تسجيل دخول موثّق بالرقم السري لحساب ${foundLocal.full_name} مع عزل الجلسة السابقة`
     );
-    setSyncMessage(`✓ مرحباً بك في منصة ذكاء المهارات الوطنية (NSIS): ${foundLocal.full_name}`);
+    setSyncMessage(
+      tBi(
+        `✓ مرحباً بك في منصة ذكاء المهارات الوطنية (NSIS): ${foundLocal.full_name}`,
+        `✓ Welcome to NSIS: ${foundLocal.full_name}`
+      )
+    );
     setTimeout(() => setSyncMessage(""), 5000);
     navigateToRoleHome(foundLocal.role, false);
   };
@@ -3604,6 +4032,8 @@ function App() {
       }
     }
 
+    const chosenSpec = regSpecialization || "computer_science";
+    const chosenUni = regInstitution || "جامعة الخرطوم";
     const activeConsents = Object.keys(consents).filter((k) => consents[k]);
     const payload = {
       phone: cleanPhone,
@@ -3613,20 +4043,49 @@ function App() {
       center_name: cleanName,
       role: regRole,
       region: regRegion,
+      university: chosenUni,
+      specialization: chosenSpec,
+      education_level: regEducation || "طالب جامعي / خريج حديث",
       birth_year: regBirthYear,
       is_displaced: regDisplaced,
       verification_channel: "sudapass",
       consents: activeConsents,
     };
 
+    let regAccessToken = "";
     try {
-      await fetch("/api/v1/auth/register", {
+      const regResp = await fetch("/api/v1/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (regResp && regResp.ok) {
+        const regJson = await regResp.json();
+        regAccessToken = regJson.access || "";
+        if (!regAccessToken && regJson.sudapass_code) {
+          const cbResp = await fetch(
+            `/api/v1/auth/sudapass/callback?code=${encodeURIComponent(regJson.sudapass_code)}&phone=${encodeURIComponent(cleanPhone)}&national_id=${encodeURIComponent(cleanNatId)}`
+          ).catch(() => null);
+          if (cbResp && cbResp.ok) {
+            const cbJson = await cbResp.json();
+            regAccessToken = cbJson.access || "";
+          }
+        }
+        if (!regAccessToken) {
+          const loginResp = await fetch("/api/v1/auth/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone: cleanPhone, username: cleanPhone, password: regPassword }),
+          }).catch(() => null);
+          if (loginResp && loginResp.ok) {
+            const loginJson = await loginResp.json();
+            regAccessToken = loginJson.access || "";
+          }
+        }
+      }
     } catch (_) {}
 
+    const starterSkills = regRole === "jobseeker" ? buildDomainStarterSkills(chosenSpec) : [];
     const newAccount = {
       id: cleanNatId,
       national_id: cleanNatId,
@@ -3637,7 +4096,9 @@ function App() {
       password: regPassword,
       role: regRole,
       region: regRegion,
-      institution: regInstitution,
+      institution: chosenUni,
+      university: chosenUni,
+      specialization: chosenSpec,
       education_level: regEducation || "طالب جامعي / خريج حديث",
       gender: "غير محدد",
       is_displaced: regDisplaced,
@@ -3649,7 +4110,7 @@ function App() {
       doc_hash: kycDocFile ? kycDocFile.hash : "SIG:VERIFIED",
       selfies_3angles_verified: Boolean(selfieFront && selfieRight && selfieLeft),
       contact_status: "none",
-      user_skills: [],
+      user_skills: starterSkills.map((s) => s.name_ar),
     };
 
     const updatedList = [
@@ -3663,12 +4124,13 @@ function App() {
       `تسجيل وتوثيق حساب وطني جديد بمطابقة الوثيقة الرسمية والتحقق الحيوي المتسلسل من السمات المرئية: ${cleanName}`
     );
 
-    resetPreviousSessionAndLoadAccount(newAccount, true, "");
+    resetPreviousSessionAndLoadAccount(newAccount, true, regAccessToken);
     setIsAuthenticated(true);
     setIsLoginModalOpen(false);
     setShowIntentModal(true);
     setCoachTipStep(0);
-    setSelectedInstitution(regInstitution);
+    setSelectedInstitution(chosenUni);
+    setUserSpecialization(chosenSpec);
     setEducationLevel(regEducation || "طالب جامعي / خريج حديث");
     setLoginPhone(cleanUser);
     setLoginPassword("");
@@ -3676,10 +4138,13 @@ function App() {
     setRegPassword("");
     setPendingOtpInfo(null);
     setSyncMessage(
-      `✓ تم التحقق من الرقم الوطني السوداني (${cleanNatId}) ومطابقة الوثيقة الرسمية وصور الوجه الثلاث وتفعيل حسابك بنجاح: ${newAccount.full_name}`
+      tBi(
+        `✓ تم التحقق من الرقم الوطني السوداني (${cleanNatId}) وتفعيل حسابك لتخصص «${getSpecializationMeta(chosenSpec).name_ar}»: ${newAccount.full_name}`,
+        `✓ Verified National ID (${cleanNatId}) & activated account for "${getSpecializationMeta(chosenSpec).name_en}": ${newAccount.full_name}`
+      )
     );
     setTimeout(() => setSyncMessage(""), 7000);
-    navigateToRoleHome(newAccount.role, true);
+    navigateToRoleHome(newAccount.role, true, chosenSpec);
   };
 
   const handleConfirmPendingOtp = async () => {
@@ -3785,18 +4250,25 @@ function App() {
     ];
   });
 
-  // مزامنة مهارات المستخدم النشط بمعزل تام في مفتاح خاص به وحفظها في حسابه داخل registeredAccounts
+  // مزامنة مهارات المستخدم النشط بمعزل تام لكل مستخدم وتخصص وحفظها في حسابه داخل registeredAccounts
   useEffect(() => {
     if (!isAuthenticated || !currentUser || currentUser.role !== "jobseeker") return;
-    const perUserKey = `nsp_user_skills_v3_${currentUser.id || currentUser.phone}`;
+    const perUserSpecKey = `nsp_user_skills_v4_${currentUser.id || currentUser.phone}_${userSpecialization}`;
     try {
-      localStorage.setItem(perUserKey, JSON.stringify(skills));
+      localStorage.setItem(perUserSpecKey, JSON.stringify(skills));
     } catch (_) {}
     if (currentUser && currentUser.phone) {
       const skillNames = skills.map((s) => s.name_ar);
       const nextAccounts = registeredAccounts.map((acc) =>
         acc.phone === currentUser.phone
-          ? { ...acc, institution: selectedInstitution, education_level: educationLevel, user_skills: skillNames }
+          ? {
+              ...acc,
+              institution: selectedInstitution,
+              university: selectedInstitution,
+              specialization: userSpecialization,
+              education_level: educationLevel,
+              user_skills: skillNames,
+            }
           : acc
       );
       setRegisteredAccounts(nextAccounts);
@@ -3804,10 +4276,64 @@ function App() {
         localStorage.setItem("nsp_registered_accounts_v3", JSON.stringify(nextAccounts));
       } catch (_) {}
     }
-  }, [skills, selectedInstitution, educationLevel]);
+  }, [skills, selectedInstitution, educationLevel, userSpecialization]);
 
-  // حساب ديناميكي فوري للفجوة المهارية والمطابقة والتوصيات التدريبية وعوامل XAI بناءً على مهارات المستخدم وهدفه الوظيفي
-  const activeTrack = CAREER_TRACKS[targetTrackKey] || vacanciesList[0] || DEFAULT_VACANCIES[0];
+  // حساب ديناميكي فوري للمسارات والمهارات المعزولة strictly حسب التخصص النشط (Domain Isolation)
+  const activeDomainBank = getDomainBankForSpec(userSpecialization);
+  const activeDomainSpecMeta = getSpecializationMeta(userSpecialization);
+  const domainCoursesList =
+    apiDomainCourses.length > 0
+      ? apiDomainCourses.map((c) => ({
+          id: c.id,
+          specialization: c.specialization || userSpecialization,
+          title: c.title || c.title_ar,
+          title_ar: c.title_ar || c.title,
+          title_en: c.title_en || c.title,
+          provider: c.center_name || c.provider_ar || "مركز تدريب معتمد",
+          provider_ar: c.provider_ar || c.center_name || "مركز تدريب معتمد",
+          provider_en: c.provider_en || c.center_name || "Accredited Training Center",
+          region: c.region || "الخرطوم",
+          skill_ar: c.skill_ar || (activeDomainSpecMeta.skills[0] && activeDomainSpecMeta.skills[0].name_ar) || "",
+          skill_en: c.skill_en || (activeDomainSpecMeta.skills[0] && activeDomainSpecMeta.skills[0].name_en) || "",
+          target_level: c.target_level || 4,
+          duration: c.duration_ar || c.duration || "أسبوعان",
+          duration_en: c.duration_en || "2 Weeks",
+        }))
+      : (activeDomainBank && Array.isArray(activeDomainBank.courses) ? activeDomainBank.courses : []).map((c) => ({
+          ...c,
+          title: c.title_ar,
+          provider: c.provider_ar,
+          region: c.state_ar,
+          duration: c.duration_ar,
+        }));
+
+  const domainJobsList = (() => {
+    const fromApi = apiDomainJobs.map((j) => convertDomainJobToTrack(j, domainCoursesList));
+    const fromBank = ((activeDomainBank && activeDomainBank.jobs) || []).map((j) =>
+      convertDomainJobToTrack(j, domainCoursesList)
+    );
+    const fromCustomVacancies = vacanciesList.filter((v) => v.specialization === userSpecialization);
+    const merged = [...fromCustomVacancies, ...fromApi, ...fromBank];
+    const seenIds = new Set();
+    return merged.filter((item) => {
+      const k = item.key || item.id;
+      if (seenIds.has(k)) return false;
+      seenIds.add(k);
+      return true;
+    });
+  })();
+
+  const domainCareerTracks = {};
+  domainJobsList.forEach((v) => {
+    domainCareerTracks[v.key] = v;
+  });
+
+  const activeTrack =
+    (activeRole === "jobseeker"
+      ? domainCareerTracks[targetTrackKey] || domainJobsList[0]
+      : CAREER_TRACKS[targetTrackKey] || vacanciesList[0] || DEFAULT_VACANCIES[0]) ||
+    domainJobsList[0] ||
+    DEFAULT_VACANCIES[0];
   const dynamicSkillRows = (activeTrack ? activeTrack.required : []).map((reqItem) => {
     const userSkill = skills.find((s) => s.name_ar === reqItem.name_ar);
     const currentLvl = userSkill ? Number(userSkill.level) : 0;
@@ -4141,9 +4667,112 @@ function App() {
   const [consents, setConsents] = useState({ matching: true, training: true, analytics: true });
 
   useEffect(() => {
-    document.body.dir = lang === "ar" ? "rtl" : "ltr";
+    const dir = lang === "ar" ? "rtl" : "ltr";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dir;
+    document.body.dir = dir;
+    document.title =
+      lang === "en"
+        ? "National Skill Intelligence System (NSIS) — Fair Skills & Employment Portal"
+        : "منصة ذكاء المهارات الوطنية (NSIS) — البوابة الوطنية للمهارات والتوظيف العادل";
     getAllOfflineOps().then(setQueuedOps);
   }, [lang]);
+
+  // جلب دليل الجامعات والتخصصات من /api/v1/catalog/ عند التحميل الأول
+  useEffect(() => {
+    if (isOffline) return;
+    fetch("/api/v1/catalog/")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.universities) && data.universities.length > 0) {
+          setCatalogUniversities(data.universities);
+        }
+      })
+      .catch(() => {});
+  }, [isOffline]);
+
+  // محرك البحث الحي (Live Search) مع التباطؤ (200ms) والاحتياطي المحلي الفوري
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults(null);
+      setSearchDropdownOpen(false);
+      setIsSearching(false);
+      return undefined;
+    }
+
+    const activeRoleScreens = (
+      ROLES_CONFIG.find((r) => r.key === (isAuthenticated ? currentUser.role : "auth")) || ROLES_CONFIG[0]
+    ).screens.map((scr) => ({
+      code: scr.code,
+      title: lang === "en" ? translateStringToEn(scr.title) : scr.title,
+      title_ar: scr.title,
+      title_en: translateStringToEn(scr.title),
+      roleLabel: lang === "en" ? translateStringToEn((ROLES_CONFIG.find((r) => r.key === (isAuthenticated ? currentUser.role : "auth")) || ROLES_CONFIG[0]).label) : (ROLES_CONFIG.find((r) => r.key === (isAuthenticated ? currentUser.role : "auth")) || ROLES_CONFIG[0]).label,
+    }));
+
+    const localRes =
+      typeof window !== "undefined" && typeof window.nsisLocalSearch === "function"
+        ? window.nsisLocalSearch(q, lang, { pages: activeRoleScreens })
+        : { pages: [], specializations: [], skills: [], jobs: [], courses: [], universities: [] };
+
+    setSearchResults(localRes);
+    setSearchDropdownOpen(true);
+
+    if (isOffline) {
+      setIsSearching(false);
+      return undefined;
+    }
+
+    setIsSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/v1/search/?q=${encodeURIComponent(q)}&lang=${lang}`);
+        if (res.ok) {
+          const apiData = await res.json();
+          const mapItemTitle = (item, fallbackSub) => ({
+            ...item,
+            title: lang === "en" ? item.title_en || item.name_en || item.title || item.name_ar : item.title_ar || item.name_ar || item.title,
+            subtitle: fallbackSub,
+          });
+          setSearchResults({
+            pages: localRes.pages || [],
+            specializations:
+              (apiData.specializations && apiData.specializations.length > 0
+                ? apiData.specializations.map((sp) => ({
+                    code: sp.code,
+                    title: lang === "en" ? sp.name_en : sp.name_ar,
+                    subtitle: lang === "en" ? sp.sector_en : sp.sector_ar,
+                  }))
+                : localRes.specializations) || [],
+            skills:
+              (apiData.skills && apiData.skills.length > 0
+                ? apiData.skills.map((sk) =>
+                    mapItemTitle(sk, getSpecializationMeta(sk.specialization)[lang === "en" ? "name_en" : "name_ar"])
+                  )
+                : localRes.skills) || [],
+            jobs:
+              (apiData.jobs && apiData.jobs.length > 0
+                ? apiData.jobs.map((jb) => mapItemTitle(jb, `${jb.employer_name || ""} • ${jb.region || ""}`))
+                : localRes.jobs) || [],
+            courses:
+              (apiData.courses && apiData.courses.length > 0
+                ? apiData.courses.map((cr) => mapItemTitle(cr, `${cr.center_name || ""} • ${cr.region || ""}`))
+                : localRes.courses) || [],
+            universities:
+              (apiData.universities && apiData.universities.length > 0
+                ? apiData.universities.map((un) =>
+                    mapItemTitle(un, lang === "en" ? un.state_en || un.state : un.state)
+                  )
+                : localRes.universities) || [],
+          });
+        }
+      } catch (_) {}
+      setIsSearching(false);
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, lang, isOffline, isAuthenticated, currentUser.role]);
 
   const handleRoleSwitch = (roleKey) => {
     if (roleKey === "auth") {
@@ -4193,16 +4822,125 @@ function App() {
     }
   };
 
-  // التزكية والتوثيق الآلي للمهارة فور اجتياز الاختبار العملي المصحح بالخادم (Rubric Auto-Verification)
-  const handleSubmitAssessment = async () => {
-    if (!selectedAnswer) {
-      setSyncMessage("يرجى اختيار إحدى الإجابات أولاً قبل تسليم الاختبار.");
+  // بدء محاولة الاختبار العملي أو التزكية الآلية (لا يبدأ العد التنازلي ولا تُحدد أي إجابة قبل الضغط على ابدأ)
+  const handleStartExamSession = async (examObj) => {
+    setExamAnswers({});
+    setSelectedAnswer("");
+    setExamQuestionIdx(0);
+    setExamTimerPaused(false);
+    setExamSecondsLeft(((examObj && examObj.duration_min) || 10) * 60);
+    setExamStarted(true);
+
+    const token = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("nsp_jwt_access") : "") || "";
+    if (!isOffline && token && examObj && examObj.api_id) {
+      try {
+        const res = await fetch(`/api/v1/assessments/${examObj.api_id}/attempts/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setActiveAttemptId(data.attempt_id || data.id || null);
+          if (data.package && Array.isArray(data.package.questions) && data.package.questions.length > 0) {
+            setActiveAssessmentObj((prev) => ({
+              ...(prev || examObj),
+              questions: data.package.questions.map((q) => ({
+                id: q.id,
+                prompt_ar: q.prompt_ar || q.prompt,
+                prompt_en: q.prompt_en || q.prompt,
+                options_ar: q.options_ar || q.options || [],
+                options_en: q.options_en || q.options || [],
+                options_bilingual: q.options_bilingual || null,
+              })),
+            }));
+          }
+        }
+      } catch (_) {}
+    }
+  };
+
+  // التزكية والتوثيق الآلي للمهارة فور اجتياز الاختبار العملي أو التزكية الآلية المتخصصة
+  const handleSubmitAssessment = async (examObjOverride = null) => {
+    const bank = getDomainBankForSpec(userSpecialization);
+    const examObj = examObjOverride || activeAssessmentObj || (bank && bank.practical) || null;
+    const questions = (examObj && Array.isArray(examObj.questions) && examObj.questions) || [];
+
+    if (questions.length > 0) {
+      const answeredCount = questions.filter((q) => examAnswers[q.id] !== undefined && examAnswers[q.id] !== null).length;
+      if (answeredCount === 0) {
+        setSyncMessage(
+          tBi(
+            "يرجى اختيار إحدى الإجابات أولاً قبل تسليم الاختبار.",
+            "Please select an answer first before submitting the assessment."
+          )
+        );
+        setTimeout(() => setSyncMessage(""), 4000);
+        return;
+      }
+    } else if (!selectedAnswer) {
+      setSyncMessage(
+        tBi(
+          "يرجى اختيار إحدى الإجابات أولاً قبل تسليم الاختبار.",
+          "Please select an answer first before submitting the assessment."
+        )
+      );
       setTimeout(() => setSyncMessage(""), 4000);
       return;
     }
-    const score = selectedAnswer === "b" ? 95 : 55;
-    const newLvl = score >= 75 ? 4 : 2;
-    const targetSkillName = activeAssessmentSkillName || "السلامة المهنية";
+
+    let score = 0;
+    let passed = false;
+    const token = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("nsp_jwt_access") : "") || "";
+
+    if (!isOffline && token && activeAttemptId) {
+      try {
+        const optionKeys = ["a", "b", "c", "d"];
+        const answersPayload = {};
+        questions.forEach((q) => {
+          const idx = examAnswers[q.id];
+          if (idx !== undefined && idx !== null) {
+            answersPayload[q.id] = optionKeys[idx] || String(idx);
+          }
+        });
+        const resp = await fetch(`/api/v1/attempts/${activeAttemptId}/submit/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ answers: answersPayload }),
+        });
+        if (resp.ok) {
+          const resJson = await resp.json();
+          score = Math.round(Number(resJson.score || 0));
+          passed = Boolean(resJson.passed);
+        }
+      } catch (_) {}
+    }
+
+    if (score === 0) {
+      if (questions.length > 0) {
+        let correct = 0;
+        questions.forEach((q) => {
+          const chosen = examAnswers[q.id];
+          const expected = typeof q.correct_index === "number" ? q.correct_index : 0;
+          if (chosen === expected) correct += 1;
+        });
+        score = Math.round((correct / questions.length) * 100);
+        passed = score >= ((examObj && examObj.pass_mark) || 60);
+      } else {
+        score = selectedAnswer === "b" ? 95 : 55;
+        passed = score >= 75;
+      }
+    }
+
+    const newLvl = score >= 85 ? 5 : passed || score >= 60 ? 4 : 2;
+    const specMeta = getSpecializationMeta(userSpecialization);
+    const targetSkillName =
+      activeAssessmentSkillName ||
+      (specMeta.skills && specMeta.skills[0] && specMeta.skills[0].name_ar) ||
+      specMeta.name_ar;
+    const matchedMeta = (specMeta.skills || []).find(
+      (sk) => sk.name_ar === targetSkillName || sk.name_en === targetSkillName
+    );
+    const targetSkillEn = (matchedMeta && matchedMeta.name_en) || (examObj && examObj.title_en) || translateStringToEn(targetSkillName);
 
     const exists = skills.some((s) => s.name_ar === targetSkillName);
     if (exists) {
@@ -4211,9 +4949,11 @@ function App() {
           s.name_ar === targetSkillName
             ? {
                 ...s,
+                specialization: userSpecialization,
                 level: Math.max(s.level, newLvl),
-                source: score >= 75 ? "assessed" : s.source,
-                verification_status: score >= 75 ? "مقيّمة ومزكّاة آلياً ✓" : "بحاجة لإعادة التقييم",
+                source: passed || score >= 60 ? "assessed" : s.source,
+                verification_status:
+                  passed || score >= 60 ? "مقيّمة ومزكّاة آلياً ✓" : "بحاجة لإعادة التقييم",
               }
             : s
         )
@@ -4222,32 +4962,59 @@ function App() {
       setSkills([
         {
           id: `sk-${Date.now()}`,
+          specialization: userSpecialization,
           name_ar: targetSkillName,
-          category: "مهارة مقيّمة عملياً",
+          name_en: targetSkillEn,
+          category: (matchedMeta && matchedMeta.category_ar) || specMeta.sector_ar,
+          category_en: (matchedMeta && matchedMeta.category_en) || specMeta.sector_en,
           level: newLvl,
           years: yearsExperience || 1,
-          source: score >= 75 ? "assessed" : "self",
-          verification_status: score >= 75 ? "مقيّمة ومزكّاة آلياً ✓" : "إقرار ذاتي",
-          is_informal: true,
+          source: passed || score >= 60 ? "assessed" : "self",
+          verification_status: passed || score >= 60 ? "مقيّمة ومزكّاة آلياً ✓" : "إقرار ذاتي",
+          is_informal: matchedMeta ? Boolean(matchedMeta.is_informal) : false,
         },
         ...skills,
       ]);
     }
-    appendAuditLog("SKILL_AUTO_ASSESSED", targetSkillName, `تزكية آلية باختبار عملي للمهارة (${score}% -> المستوى ${newLvl}/5)`);
+    appendAuditLog(
+      "SKILL_AUTO_ASSESSED",
+      targetSkillName,
+      `تزكية آلية باختبار عملي للمهارة (${score}% -> المستوى ${newLvl}/5)`
+    );
 
     if (isOffline) {
       await enqueueOfflineOp("submit_assessment", {
-        assessment_id: `practical-${targetSkillName}`,
-        answers: { "1": selectedAnswer },
+        assessment_id: (examObj && examObj.id) || `practical-${userSpecialization}`,
+        specialization: userSpecialization,
+        answers: examAnswers,
         client_score: score,
       });
       const updated = await getAllOfflineOps();
       setQueuedOps(updated);
-      setLastAttemptScore({ score, offline: true, level: newLvl, skillName: targetSkillName });
+      setLastAttemptScore({
+        score,
+        offline: true,
+        level: newLvl,
+        skillName: targetSkillName,
+        skillNameEn: targetSkillEn,
+        passed,
+      });
       setActiveScreen("J5");
     } else {
-      setLastAttemptScore({ score, offline: false, level: newLvl, skillName: targetSkillName });
-      setSyncMessage(`⚡ تم التصحيح والتزكية الآلية لمهارة «${targetSkillName}» بدرجة ${score}% وترقية مستواها إلى ${newLvl}/5!`);
+      setLastAttemptScore({
+        score,
+        offline: false,
+        level: newLvl,
+        skillName: targetSkillName,
+        skillNameEn: targetSkillEn,
+        passed,
+      });
+      setSyncMessage(
+        tBi(
+          `⚡ تم التصحيح والتزكية الآلية لمهارة «${targetSkillName}» بدرجة ${score}% وترقية مستواها إلى ${newLvl}/5!`,
+          `⚡ Auto-graded & verified "${targetSkillEn}" at ${score}% (Level ${newLvl}/5)!`
+        )
+      );
       setTimeout(() => setSyncMessage(""), 6000);
       setActiveScreen("J5");
     }
@@ -4312,7 +5079,110 @@ function App() {
     setSmsReply(replies[cmd] || replies["فجوة"]);
   };
 
-  const currentRoleObj = ROLES_CONFIG.find((r) => r.key === activeRole) || ROLES_CONFIG[1];
+  const currentRoleObj = ROLES_CONFIG.find((r) => r.key === (isAuthenticated ? activeRole : "auth")) || ROLES_CONFIG[0];
+  const i18nT = getNsisI18n(lang);
+  const guideData =
+    (typeof window !== "undefined" && window.NSIS_GUIDE && window.NSIS_GUIDE[lang === "en" ? "en" : "ar"]) || null;
+  const navScreensList = isAuthenticated
+    ? currentRoleObj.screens
+    : [
+        { code: "S1", title: tBi("تسجيل الدخول إلى المنصة", "Home & Sign In") },
+        { code: "S2", title: tBi("إنشاء حساب وطني جديد", "Create New Account") },
+        { code: "S3", title: tBi("خدمة الهواتف بدون إنترنت (USSD / SMS)", "Feature Phone Service (USSD / SMS)") },
+        { code: "E5", title: tBi("فحص والتحقق من الشهادات", "Verify Digital Certificates") },
+      ];
+  const currentNavIndex = navScreensList.findIndex((s) => s.code === activeScreen);
+  const activeScreenTitle =
+    (navScreensList.find((s) => s.code === activeScreen) || {}).title ||
+    (activeScreen === "E5" ? tBi("فحص والتحقق من الشهادات", "Verify Digital Certificates") : activeScreen);
+
+  const handleSearchItemClick = (category, item) => {
+    setSearchDropdownOpen(false);
+    if (category === "pages") {
+      if (isAuthenticated || ["S1", "S2", "S3", "E5"].includes(item.code)) {
+        setActiveScreen(item.code);
+      } else {
+        setActiveRole("auth");
+        setActiveScreen("S1");
+        setIsLoginModalOpen(true);
+      }
+      return;
+    }
+    if (category === "specializations") {
+      const code = item.code || "computer_science";
+      if (isAuthenticated && currentUser.role === "jobseeker") {
+        handleSpecializationChange(code);
+        setJ2Tab("academic");
+        setActiveScreen("J2");
+      } else {
+        setRegSpecialization(code);
+        setActiveRole("auth");
+        setActiveScreen("S2");
+      }
+      return;
+    }
+    if (category === "skills") {
+      if (isAuthenticated && currentUser.role === "jobseeker") {
+        if (item.specialization && item.specialization !== userSpecialization) {
+          handleSpecializationChange(item.specialization);
+        }
+        setNewSkillName(lang === "en" ? item.name_en || item.title : item.name_ar || item.title);
+        setJ2Tab("skills");
+        setActiveScreen("J2");
+      } else if (isAuthenticated && currentUser.role === "admin") {
+        setA2Tab("skills");
+        setActiveScreen("A2");
+      } else {
+        if (item.specialization) setRegSpecialization(item.specialization);
+        setActiveRole("auth");
+        setActiveScreen("S2");
+      }
+      return;
+    }
+    if (category === "jobs") {
+      if (isAuthenticated && currentUser.role === "jobseeker") {
+        if (item.specialization && item.specialization !== userSpecialization) {
+          handleSpecializationChange(item.specialization);
+        }
+        if (item.id) setTargetTrackKey(item.id);
+        setActiveScreen("J8");
+      } else if (isAuthenticated && currentUser.role === "employer") {
+        setActiveScreen("E1");
+      } else {
+        if (item.specialization) setRegSpecialization(item.specialization);
+        setActiveRole("auth");
+        setActiveScreen("S2");
+      }
+      return;
+    }
+    if (category === "courses") {
+      if (isAuthenticated && currentUser.role === "jobseeker") {
+        if (item.specialization && item.specialization !== userSpecialization) {
+          handleSpecializationChange(item.specialization);
+        }
+        setActiveScreen("J12");
+      } else if (isAuthenticated && currentUser.role === "trainer") {
+        setActiveScreen("T1");
+      } else {
+        setActiveRole("auth");
+        setActiveScreen("S2");
+      }
+      return;
+    }
+    if (category === "universities") {
+      if (isAuthenticated && currentUser.role === "jobseeker") {
+        setActiveScreen("J12");
+      } else if (isAuthenticated && currentUser.role === "admin") {
+        setA1Tab("institutions");
+        setActiveScreen("A1");
+      } else {
+        setRegInstitution(item.name_ar || item.title);
+        setActiveRole("auth");
+        setActiveScreen("S2");
+      }
+    }
+  };
+
   const userInitials = (currentUser.full_name || "م")
     .split(" ")
     .slice(0, 2)
@@ -4320,9 +5190,9 @@ function App() {
     .join(" ");
 
   return (
-    <div>
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
       {/* شريط الهوية الوطنية لجمهورية السودان */}
-      <div className="sudan-flag-ribbon" title="جمهورية السودان — منصة ذكاء المهارات الوطنية (NSIS)" />
+      <div className="sudan-flag-ribbon" title={i18nT.brand ? i18nT.brand.flagTitle : "جمهورية السودان — منصة ذكاء المهارات الوطنية (NSIS)"} />
       {/* الشريط العلوي المؤسسي الاحترافي */}
       <header className="topbar">
         <div
@@ -4338,37 +5208,168 @@ function App() {
         >
           <div className="brand-logo-box">NSIS</div>
           <div className="brand-text-col">
-            <span className="brand-main-name">منصة ذكاء المهارات الوطنية (NSIS)</span>
-            <span className="brand-sub-name">جمهورية السودان • National Skill Intelligence System</span>
+            <span className="brand-main-name">
+              {tBi("منصة ذكاء المهارات الوطنية (NSIS)", "National Skill Intelligence System (NSIS)")}
+            </span>
+            <span className="brand-sub-name">
+              {tBi("جمهورية السودان • National Skill Intelligence System", "Republic of the Sudan • National Skill Intelligence System")}
+            </span>
           </div>
         </div>
 
-        {isAuthenticated && (
-          <div className="topbar-search">
-            <input
-              type="text"
-              placeholder="🔍 ابحث عن وظائف ذكية، مهارات، جامعات ومعاهد سودانية..."
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && currentUser.role === "jobseeker") {
-                  setActiveScreen("J8");
-                }
-              }}
-            />
+        <div className="topbar-search">
+          <div className="nsis-search-wrap">
+            <div className="nsis-search-input-row">
+              <input
+                type="text"
+                className="nsis-search-input"
+                aria-label={tBi("بحث شامل في المنصة", "Live platform-wide search")}
+                placeholder={tBi(
+                  "🔍 ابحث عن وظائف، مهارات، دورات، جامعات وتخصصات...",
+                  "🔍 Search jobs, skills, courses, Sudanese universities & specializations..."
+                )}
+                value={searchQuery}
+                onFocus={() => {
+                  if (searchQuery.trim()) setSearchDropdownOpen(true);
+                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") setSearchDropdownOpen(false);
+                  if (e.key === "Enter" && searchResults) {
+                    const order = ["pages", "specializations", "skills", "jobs", "courses", "universities"];
+                    for (const cat of order) {
+                      if (Array.isArray(searchResults[cat]) && searchResults[cat].length > 0) {
+                        handleSearchItemClick(cat, searchResults[cat][0]);
+                        break;
+                      }
+                    }
+                  }
+                }}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="nsis-search-clear"
+                  aria-label={tBi("مسح البحث", "Clear search")}
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSearchResults(null);
+                    setSearchDropdownOpen(false);
+                  }}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {searchDropdownOpen && searchResults && (
+              <div className="nsis-search-dropdown" role="listbox">
+                {(() => {
+                  const catDefs = [
+                    { key: "pages", label: tBi("صفحات المنصة", "Platform Pages") },
+                    { key: "specializations", label: tBi("التخصصات الوطنية", "National Specializations") },
+                    { key: "skills", label: tBi("كتالوج المهارات", "Skills Catalog") },
+                    { key: "jobs", label: tBi("الفرص والوظائف", "Matched Vacancies") },
+                    { key: "courses", label: tBi("الدورات التدريبية", "Training Courses") },
+                    { key: "universities", label: tBi("الجامعات والمعاهد السودانية", "Sudanese Universities & Institutes") },
+                  ];
+                  const totalMatches = catDefs.reduce(
+                    (acc, c) => acc + ((searchResults[c.key] && searchResults[c.key].length) || 0),
+                    0
+                  );
+                  if (totalMatches === 0) {
+                    return (
+                      <div className="nsis-search-empty">
+                        {isSearching
+                          ? tBi("جاري البحث...", "Searching...")
+                          : tBi("لا توجد نتائج مطابقة", "No matching results found")}
+                      </div>
+                    );
+                  }
+                  return catDefs.map((cat) => {
+                    const items = searchResults[cat.key] || [];
+                    if (items.length === 0) return null;
+                    return (
+                      <div key={cat.key} className="nsis-search-group">
+                        <div className="nsis-search-group-title">
+                          <span>{cat.label}</span>
+                          <span>{items.length}</span>
+                        </div>
+                        {items.map((item, idx) => (
+                          <button
+                            key={item.id || item.code || `${cat.key}-${idx}`}
+                            type="button"
+                            className="nsis-search-item"
+                            onClick={() => handleSearchItemClick(cat.key, item)}
+                          >
+                            <div>
+                              <span className="nsis-search-item-title">
+                                {item.title || (lang === "en" ? item.name_en || item.title_en : item.name_ar || item.title_ar)}
+                              </span>
+                              {item.subtitle && <span className="nsis-search-item-meta">{item.subtitle}</span>}
+                            </div>
+                            <span className="nsis-search-item-badge">{cat.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  });
+                })()}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         <div className="topbar-controls">
           <button
+            type="button"
+            className="btn btn-outline"
+            style={{ minHeight: "36px", padding: "0.2rem 0.75rem", fontSize: "0.8rem" }}
+            onClick={() => {
+              setGuideActiveTab("about");
+              setIsGuideModalOpen(true);
+            }}
+          >
+            {tBi("📘 نبذة ودليل الاستخدام", "📘 About & User Guide")}
+          </button>
+
+          <button
             className={`status-pill ${isOffline ? "status-offline" : "status-online"}`}
             onClick={toggleOfflineMode}
-            title="اضغط لمحاكاة انقطاع أو عودة الإنترنت ومزامنة طابور العمليات المحلي"
+            title={tBi("اضغط لمحاكاة انقطاع أو عودة الإنترنت ومزامنة طابور العمليات المحلي", "Click to toggle offline/online simulation and sync queued operations")}
           >
             <span>{isOffline ? "⚡" : "●"}</span>
             <span>
-              {isOffline ? "دون اتصال" : "متصل"}
+              {isOffline ? tBi("دون اتصال", "Offline") : tBi("متصل", "Online")}
               {queuedOps.length > 0 ? ` (${queuedOps.length})` : ""}
             </span>
           </button>
+
+          {queuedOps.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ minHeight: "34px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#b91c1c", borderColor: "#fca5a5" }}
+              onClick={() =>
+                requestDelete({
+                  title: tBi("تفريغ طابور العمل دون اتصال", "Clear Offline Sync Queue"),
+                  itemName: `${queuedOps.length} ${tBi("عمليات مخزنة محلياً", "queued offline operations")}`,
+                  message: tBi(
+                    "هل تريد حذف العمليات المخزنة محلياً في طابور المزامنة؟ لن يتم إرسالها للخادم.",
+                    "Are you sure you want to clear the queued offline operations? They will not be synced."
+                  ),
+                  onConfirm: async () => {
+                    await clearOfflineOps();
+                    setQueuedOps([]);
+                    setSyncMessage(tBi("🗑️ تم تفريغ طابور العمليات المحلية.", "🗑️ Cleared offline sync queue."));
+                    setTimeout(() => setSyncMessage(""), 4000);
+                  },
+                })
+              }
+            >
+              {tBi("مسح الطابور", "Clear Queue")}
+            </button>
+          )}
 
           <button
             className="btn btn-outline"
@@ -4380,9 +5381,9 @@ function App() {
 
           {isAuthenticated ? (
             <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <div className="user-profile-pill" title="الحساب الموثق حالياً">
+              <div className="user-profile-pill" title={tBi("الحساب الموثق حالياً", "Verified Active Account")}>
                 <span className="avatar-circle">{userInitials}</span>
-                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2, textAlign: "right" }}>
+                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2, textAlign: lang === "en" ? "left" : "right" }}>
                   <span style={{ fontWeight: 800, fontSize: "0.84rem", color: "#0f172a" }}>
                     {currentUser.full_name} ✓
                   </span>
@@ -4396,7 +5397,7 @@ function App() {
                 style={{ minHeight: "36px", padding: "0.2rem 0.75rem", fontSize: "0.8rem", color: "#b91c1c", borderColor: "#fca5a5" }}
                 onClick={handleLogout}
               >
-                تسجيل الخروج
+                {tBi("تسجيل الخروج", "Sign Out")}
               </button>
             </div>
           ) : (
@@ -4410,7 +5411,7 @@ function App() {
                 setIsLoginModalOpen(true);
               }}
             >
-              تسجيل الدخول
+              {tBi("تسجيل الدخول", "Sign In")}
             </button>
           )}
         </div>
@@ -4614,11 +5615,21 @@ function App() {
                 </div>
                 <div className="profile-card-headline">
                   {activeRole === "jobseeker"
-                    ? `${educationLevel} • ${selectedInstitution}`
+                    ? `${educationLevel} • ${
+                        typeof window !== "undefined" && typeof window.nsisUniversityLabel === "function"
+                          ? window.nsisUniversityLabel(selectedInstitution, lang)
+                          : selectedInstitution
+                      }`
                     : currentRoleObj.label}
                 </div>
                 <div style={{ marginTop: "0.45rem", display: "flex", justifyContent: "center", gap: "0.35rem", flexWrap: "wrap" }}>
                   <span className="badge badge-navy">📍 {currentUser.region}</span>
+                  {activeRole === "jobseeker" && (
+                    <span className="nsis-domain-pill">
+                      {activeDomainSpecMeta.icon || "🎓"}{" "}
+                      {lang === "en" ? activeDomainSpecMeta.name_en : activeDomainSpecMeta.name_ar}
+                    </span>
+                  )}
                   {activeRole === "jobseeker" && <span className="badge badge-green">رمز المرشح {currentUser.alias_code || "#A-1042"}</span>}
                 </div>
 
@@ -4677,7 +5688,15 @@ function App() {
               )}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem" }}>
                 {currentRoleObj.screens
-                  .filter((scr) => !sidebarFilter.trim() || scr.title.includes(sidebarFilter.trim()) || scr.code.toLowerCase().includes(sidebarFilter.trim().toLowerCase()))
+                  .filter((scr) => {
+                    const q = sidebarFilter.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      scr.title.toLowerCase().includes(q) ||
+                      translateStringToEn(scr.title).toLowerCase().includes(q) ||
+                      scr.code.toLowerCase().includes(q)
+                    );
+                  })
                   .map((scr) => (
                     <button
                       key={scr.code}
@@ -4697,8 +5716,113 @@ function App() {
 
         {/* منطقة عرض الشاشة النشطة */}
         <main className="main-content">
+          {activeScreen !== "S1" && (
+            <div className="nsis-subnav" role="navigation" aria-label={tBi("شريط التنقل الداخلي", "Inner Page Navigation")}>
+              <div className="nsis-subnav-left">
+                <button
+                  type="button"
+                  className="nsis-subnav-home"
+                  onClick={() => {
+                    if (isAuthenticated) {
+                      navigateToRoleHome(currentUser.role, false);
+                    } else {
+                      setActiveRole("auth");
+                      setActiveScreen("S1");
+                    }
+                  }}
+                >
+                  <span>🏠</span>
+                  <span>{tBi("العودة للرئيسية", "Back to Home")}</span>
+                </button>
+                <div className="nsis-subnav-breadcrumbs">
+                  <button
+                    type="button"
+                    className="nsis-subnav-crumb"
+                    onClick={() => {
+                      if (isAuthenticated) navigateToRoleHome(currentUser.role, false);
+                      else {
+                        setActiveRole("auth");
+                        setActiveScreen("S1");
+                      }
+                    }}
+                  >
+                    {tBi("الرئيسية", "Home")}
+                  </button>
+                  <span className="nsis-subnav-sep">{lang === "en" ? "›" : "‹"}</span>
+                  <button
+                    type="button"
+                    className="nsis-subnav-crumb"
+                    onClick={() => {
+                      if (isAuthenticated) navigateToRoleHome(currentUser.role, false);
+                      else setActiveScreen("S1");
+                    }}
+                  >
+                    {currentRoleObj.label}
+                  </button>
+                  <span className="nsis-subnav-sep">{lang === "en" ? "›" : "‹"}</span>
+                  <span className="nsis-subnav-crumb current">{activeScreenTitle}</span>
+                </div>
+              </div>
+
+              <div className="nsis-subnav-pager">
+                <button
+                  type="button"
+                  className="nsis-subnav-btn"
+                  disabled={currentNavIndex <= 0}
+                  onClick={() => {
+                    if (currentNavIndex > 0) {
+                      setActiveScreen(navScreensList[currentNavIndex - 1].code);
+                    }
+                  }}
+                >
+                  <span>{lang === "en" ? "←" : "→"}</span>
+                  <span>{tBi("الصفحة السابقة", "Previous Page")}</span>
+                </button>
+                <button
+                  type="button"
+                  className="nsis-subnav-btn"
+                  disabled={currentNavIndex === -1 || currentNavIndex >= navScreensList.length - 1}
+                  onClick={() => {
+                    if (currentNavIndex !== -1 && currentNavIndex < navScreensList.length - 1) {
+                      setActiveScreen(navScreensList[currentNavIndex + 1].code);
+                    }
+                  }}
+                >
+                  <span>{tBi("الصفحة التالية", "Next Page")}</span>
+                  <span>{lang === "en" ? "→" : "←"}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div key={activeScreen} className="ui-screen-stage">
           {renderActiveScreen({
+            lang,
+            setLang,
+            tBi,
+            i18nT,
+            userSpecialization,
+            setUserSpecialization,
+            regSpecialization,
+            setRegSpecialization,
+            handleSpecializationChange,
+            handleUniversityChange,
+            catalogUniversities,
+            activeDomainBank,
+            activeDomainSpecMeta,
+            domainCoursesList,
+            domainJobsList,
+            activeAssessmentObj,
+            setActiveAssessmentObj,
+            examQuestionIdx,
+            setExamQuestionIdx,
+            examAnswers,
+            setExamAnswers,
+            handleStartExamSession,
+            apiAssessments,
+            requestDelete,
+            setIsGuideModalOpen,
+            setGuideActiveTab,
             isAuthenticated,
             handleLogout,
             failedAttemptsMap,
@@ -4809,7 +5933,7 @@ function App() {
             setNewSkillYears,
             newSkillInformal,
             setNewSkillInformal,
-            CAREER_TRACKS,
+            CAREER_TRACKS: activeRole === "jobseeker" ? domainCareerTracks : CAREER_TRACKS,
             ACADEMIC_SPECIALIZATIONS,
             academicSpecialization,
             setAcademicSpecialization,
@@ -5193,6 +6317,268 @@ function App() {
           )}
         </main>
       </div>
+
+      {/* نافذة تأكيد الحذف الموحدة (ConfirmDeleteModal) */}
+      {deleteConfirm && (
+        <div
+          className="nsis-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={deleteConfirm.title || tBi("تأكيد الحذف", "Confirm Deletion")}
+          onClick={() => setDeleteConfirm(null)}
+        >
+          <div className="nsis-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="nsis-modal-header">
+              <div>
+                <h3 className="nsis-modal-title">
+                  {deleteConfirm.title || tBi("تأكيد الحذف", "Confirm Deletion")}
+                </h3>
+                <p className="nsis-modal-subtitle">
+                  {tBi("يرجى تأكيد الإجراء قبل التنفيذ", "Please confirm this action before proceeding")}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="nsis-modal-close"
+                aria-label={tBi("إغلاق", "Close")}
+                onClick={() => setDeleteConfirm(null)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="nsis-modal-body">
+              <div className="nsis-confirm-danger-box">
+                <div className="nsis-confirm-icon">🗑️</div>
+                <div style={{ fontSize: "0.88rem", color: "#475569", lineHeight: 1.65 }}>
+                  {deleteConfirm.message ||
+                    tBi(
+                      "هل أنت متأكد من رغبتك في حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء بعد التنفيذ.",
+                      "Are you sure you want to delete this item? This action cannot be undone."
+                    )}
+                </div>
+              </div>
+              {deleteConfirm.itemName && (
+                <div className="nsis-confirm-item-box">
+                  <span style={{ color: "#64748b", fontWeight: 600, marginInlineEnd: "0.4rem" }}>
+                    {tBi("العنصر المحدد:", "Selected item:")}
+                  </span>
+                  <span>{deleteConfirm.itemName}</span>
+                </div>
+              )}
+            </div>
+            <div className="nsis-modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setDeleteConfirm(null)}
+              >
+                {tBi("إلغاء", "Cancel")}
+              </button>
+              <button
+                type="button"
+                className="btn nsis-confirm-danger"
+                onClick={() => {
+                  const fn = deleteConfirm.onConfirm;
+                  setDeleteConfirm(null);
+                  if (typeof fn === "function") fn();
+                }}
+              >
+                {tBi("نعم، تأكيد الحذف", "Yes, Delete")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* نافذة نبذة عن المنصة ودليل الاستخدام والمساعدة (3 تبويبات) */}
+      {isGuideModalOpen && guideData && (
+        <div
+          className="nsis-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={tBi("نبذة عن المنصة ودليل الاستخدام", "About NSIS & User Guide")}
+          onClick={() => setIsGuideModalOpen(false)}
+        >
+          <div className="nsis-modal-card nsis-modal-card--wide" onClick={(e) => e.stopPropagation()}>
+            <div className="nsis-modal-header">
+              <div>
+                <h3 className="nsis-modal-title">
+                  {tBi("نبذة عن المنصة، دليل الاستخدام، والمساعدة", "About NSIS, Simplified User Guide & Help")}
+                </h3>
+                <p className="nsis-modal-subtitle">
+                  {tBi("منصة ذكاء المهارات الوطنية (NSIS) — جمهورية السودان", "National Skill Intelligence System (NSIS) — Republic of the Sudan")}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="nsis-modal-close"
+                aria-label={tBi("إغلاق", "Close")}
+                onClick={() => setIsGuideModalOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="nsis-guide-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideActiveTab === "about"}
+                className={`nsis-guide-tab ${guideActiveTab === "about" ? "active" : ""}`}
+                onClick={() => setGuideActiveTab("about")}
+              >
+                {tBi("📘 نبذة عن المنصة", "📘 About & Overview")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideActiveTab === "guide"}
+                className={`nsis-guide-tab ${guideActiveTab === "guide" ? "active" : ""}`}
+                onClick={() => setGuideActiveTab("guide")}
+              >
+                {tBi("🧭 دليل الاستخدام المبسط", "🧭 User Guide")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={guideActiveTab === "faq"}
+                className={`nsis-guide-tab ${guideActiveTab === "faq" ? "active" : ""}`}
+                onClick={() => setGuideActiveTab("faq")}
+              >
+                {tBi("❓ المساعدة والأسئلة الشائعة", "❓ Help & FAQ")}
+              </button>
+            </div>
+
+            <div className="nsis-modal-body">
+              {guideActiveTab === "about" && guideData.about && (
+                <div>
+                  <div className="nsis-guide-hero">
+                    <h4 style={{ margin: "0 0 0.45rem", color: "#174c47", fontSize: "1.04rem" }}>
+                      {guideData.about.heading}
+                    </h4>
+                    <p style={{ margin: 0, fontSize: "0.88rem", color: "#334155", lineHeight: 1.7 }}>
+                      {guideData.about.summary}
+                    </p>
+                  </div>
+                  <div className="nsis-guide-pillars">
+                    {(guideData.about.pillars || []).map((pl, idx) => (
+                      <div key={idx} className="nsis-guide-pillar">
+                        <h4>{pl.icon} {pl.title}</h4>
+                        <p>{pl.body}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {guideData.about.legalNote && (
+                    <div className="nsis-guide-support">
+                      {guideData.about.legalNote}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {guideActiveTab === "guide" && guideData.guide && (
+                <div>
+                  <h4 style={{ margin: "0 0 0.85rem", color: "#0f172a", fontSize: "1.02rem" }}>
+                    {guideData.guide.heading}
+                  </h4>
+                  {(guideData.guide.roles || []).map((rl, idx) => (
+                    <div key={idx} className="nsis-guide-role-card">
+                      <h4>{rl.icon} {rl.title}</h4>
+                      <ol className="nsis-guide-steps">
+                        {(rl.steps || []).map((st, sIdx) => (
+                          <li key={sIdx}>{st}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {guideActiveTab === "faq" && guideData.faq && (
+                <div>
+                  <h4 style={{ margin: "0 0 0.85rem", color: "#0f172a", fontSize: "1.02rem" }}>
+                    {guideData.faq.heading}
+                  </h4>
+                  <div className="nsis-faq-list">
+                    {(guideData.faq.items || []).map((item, idx) => (
+                      <div key={idx} className="nsis-faq-item">
+                        <strong>{item.q}</strong>
+                        <p>{item.a}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="nsis-guide-support">
+                    <strong style={{ display: "block", marginBottom: "0.25rem" }}>{guideData.faq.supportTitle}</strong>
+                    <span>{guideData.faq.supportText}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="nsis-modal-footer">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setIsGuideModalOpen(false)}
+              >
+                {tBi("إغلاق", "Close")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* شريط الملكية الفكرية وحقوق النشر الموحد (يظهر في الصفحة الرئيسية وجميع الصفحات الداخلية) */}
+      <footer className="nsis-ip-footer" role="contentinfo">
+        <div className="nsis-ip-footer-inner">
+          <div className="nsis-ip-footer-brand">
+            <span className="nsis-ip-footer-copy">
+              {tBi(
+                "© 2026 منصة ذكاء المهارات الوطنية (NSIS) — جميع الحقوق الفكرية محفوظة.",
+                "© 2026 National Skill Intelligence System (NSIS) — All Intellectual Property Rights Reserved."
+              )}
+            </span>
+            <span className="nsis-ip-footer-sub">
+              {tBi(
+                "بنية معيارية مفتوحة للمهارات والتوظيف العادل في جمهورية السودان • دعم العربية والإنجليزية والعمل دون اتصال.",
+                "Standardized Competency Intelligence & Fair Employment Infrastructure for Sudan • Bilingual AR/EN & Offline-First."
+              )}
+            </span>
+          </div>
+          <div className="nsis-ip-footer-links">
+            <button
+              type="button"
+              className="nsis-ip-footer-link"
+              onClick={() => {
+                setGuideActiveTab("about");
+                setIsGuideModalOpen(true);
+              }}
+            >
+              {tBi("نبذة عن المنصة", "About NSIS")}
+            </button>
+            <button
+              type="button"
+              className="nsis-ip-footer-link"
+              onClick={() => {
+                setGuideActiveTab("guide");
+                setIsGuideModalOpen(true);
+              }}
+            >
+              {tBi("دليل الاستخدام", "User Guide")}
+            </button>
+            <button
+              type="button"
+              className="nsis-ip-footer-link"
+              onClick={() => {
+                setGuideActiveTab("faq");
+                setIsGuideModalOpen(true);
+              }}
+            >
+              {tBi("المساعدة والأسئلة", "Help & FAQ")}
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -5234,6 +6620,7 @@ function SkillRadarChart({ rows }) {
         {safeRows.map((row, idx) => {
           const [xEnd, yEnd] = getPoint(idx, 5);
           const [lx, ly] = getPoint(idx, 6.15);
+          const lblText = CURRENT_APP_LANG === "en" ? (row.name_en || translateStringToEn(row.name_ar)) : row.name_ar;
           return (
             <g key={row.name_ar}>
               <line x1={cx} y1={cy} x2={xEnd} y2={yEnd} stroke="#cbd5e1" strokeWidth="1" />
@@ -5246,7 +6633,7 @@ function SkillRadarChart({ rows }) {
                 fontWeight="700"
                 fill="#0f172a"
               >
-                {row.name_ar.slice(0, 18)}
+                {String(lblText || "").slice(0, 18)}
               </text>
             </g>
           );
@@ -5255,8 +6642,8 @@ function SkillRadarChart({ rows }) {
         <polygon points={userPoints} fill="rgba(5, 150, 105, 0.28)" stroke="#1F635D" strokeWidth="2.5" />
       </svg>
       <div style={{ display: "flex", justifyContent: "center", gap: "1rem", fontSize: "0.76rem", fontWeight: 700, marginTop: "0.25rem" }}>
-        <span style={{ color: "#1F635D" }}>● مستواك المهاري الفعلي</span>
-        <span style={{ color: "#0891b2" }}>● المستوى المطلوب في السوق</span>
+        <span style={{ color: "#1F635D" }}>● {tBi("مستواك المهاري الفعلي", "Your Current Skill Level")}</span>
+        <span style={{ color: "#0891b2" }}>● {tBi("المستوى المطلوب في السوق", "Market Required Level")}</span>
       </div>
     </div>
   );
@@ -5264,10 +6651,36 @@ function SkillRadarChart({ rows }) {
 
 function getMasteryTier(pct) {
   const safe = Math.max(0, Math.min(100, Number(pct) || 0));
-  if (safe >= 85) return { label: "إتقان متقدم ✓", badgeClass: "badge-green", color: "#1F635D", hint: "جاهزية مهنية كاملة ومطابقة عالية مع سوق العمل" };
-  if (safe >= 70) return { label: "جاهزية قوية", badgeClass: "badge-green", color: "#2E7D5B", hint: "كفاءة متينة وتكفي للتنافس على الفرص المماثلة" };
-  if (safe >= 50) return { label: "تقدم جيد — تطوير جزئي", badgeClass: "badge-gold", color: "#B5844A", hint: "أساس جيد مع توصية بوحدة تدريبية مركّزة" };
-  return { label: "مسار تأسيسي مقترح", badgeClass: "badge-gold", color: "#9A5B2A", hint: "يُفضّل إكمال المسار التطبيقي لسد الفجوة" };
+  if (safe >= 85) {
+    return {
+      label: tBi("إتقان متقدم ✓", "Advanced Mastery ✓"),
+      badgeClass: "badge-green",
+      color: "#1F635D",
+      hint: tBi("جاهزية مهنية كاملة ومطابقة عالية مع سوق العمل", "Full professional readiness and high market match"),
+    };
+  }
+  if (safe >= 70) {
+    return {
+      label: tBi("جاهزية قوية", "Strong Readiness"),
+      badgeClass: "badge-green",
+      color: "#2E7D5B",
+      hint: tBi("كفاءة متينة وتكفي للتنافس على الفرص المماثلة", "Solid competency ready to compete for target roles"),
+    };
+  }
+  if (safe >= 50) {
+    return {
+      label: tBi("تقدم جيد — تطوير جزئي", "Good Progress — Partial Upskilling"),
+      badgeClass: "badge-gold",
+      color: "#B5844A",
+      hint: tBi("أساس جيد مع توصية بوحدة تدريبية مركّزة", "Good foundation with a recommended focused training module"),
+    };
+  }
+  return {
+    label: tBi("مسار تأسيسي مقترح", "Foundational Track Recommended"),
+    badgeClass: "badge-gold",
+    color: "#9A5B2A",
+    hint: tBi("يُفضّل إكمال المسار التطبيقي لسد الفجوة", "Recommended to complete the practical learning track to close gaps"),
+  };
 }
 
 function formatExamTimer(totalSeconds) {
@@ -5277,7 +6690,8 @@ function formatExamTimer(totalSeconds) {
   return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
 }
 
-function VisualRingGauge({ percent = 0, size = 112, stroke = 10, color = "#1F635D", label = "الجاهزية", sublabel = "" }) {
+function VisualRingGauge({ percent = 0, size = 112, stroke = 10, color = "#1F635D", label, sublabel = "" }) {
+  const effectiveLabel = label || tBi("الجاهزية", "Readiness");
   const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
@@ -5299,7 +6713,7 @@ function VisualRingGauge({ percent = 0, size = 112, stroke = 10, color = "#1F635
       </svg>
       <div className="match-ring-center">
         <span className="match-ring-value" style={{ color }}>{sublabel || `${pct}%`}</span>
-        <span className="match-ring-label">{label}</span>
+        <span className="match-ring-label">{effectiveLabel}</span>
       </div>
     </div>
   );
@@ -5475,11 +6889,20 @@ function renderActiveScreen(ctx) {
                   ))}
                 </div>
                 <div className="login-utility-links">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ctx.setGuideActiveTab("about");
+                      ctx.setIsGuideModalOpen(true);
+                    }}
+                  >
+                    {ctx.tBi("📘 نبذة ودليل الاستخدام", "📘 About & User Guide")}
+                  </button>
                   <button type="button" onClick={() => setActiveScreen("S3")}>
-                    خدمة الهواتف (USSD / SMS)
+                    {ctx.tBi("خدمة الهواتف (USSD / SMS)", "Feature Phone Service (USSD / SMS)")}
                   </button>
                   <button type="button" onClick={() => setActiveScreen("E5")}>
-                    التحقق من الشهادات (QR)
+                    {ctx.tBi("التحقق من الشهادات (QR)", "Verify QR Certificates")}
                   </button>
                 </div>
               </div>
@@ -5815,7 +7238,7 @@ function renderActiveScreen(ctx) {
                       </div>
                       <div style={{ marginBottom: "0.6rem" }}>
                         <label style={{ fontSize: "0.78rem", fontWeight: 700, display: "block", marginBottom: "0.2rem" }}>
-                          الرقم السري الجديد
+                          {ctx.tBi("الرقم السري الجديد", "New Password")}
                         </label>
                         <input
                           className="input-field"
@@ -5825,18 +7248,21 @@ function renderActiveScreen(ctx) {
                           onFocus={() => ctx.setIsForgotPwdFocused(true)}
                           onBlur={() => ctx.setIsForgotPwdFocused(false)}
                           onChange={(e) => ctx.setForgotNewPassword(e.target.value.replace(/[\u0600-\u06FF]/g, ""))}
-                          placeholder="أدخل الرقم السري الجديد باللغة الإنجليزية..."
+                          placeholder={ctx.tBi("أدخل الرقم السري الجديد باللغة الإنجليزية...", "Enter new password (English characters)...")}
                           dir="ltr"
                         />
                         {ctx.isForgotPwdFocused && (
                           <div style={{ marginTop: "0.3rem", padding: "0.45rem 0.65rem", borderRadius: "8px", background: "#f0fdf4", border: "1px solid #86efac", fontSize: "0.74rem", color: "#065f46", fontWeight: 700 }}>
-                            💡 شروط الرقم السري: يتكون من 8 خانات على الأقل باللغة الإنجليزية فقط (لا يقبل الحروف العربية)، ويشمل حرفاً كبيراً (A-Z) وحرفاً صغيراً (a-z) وأرقاماً (0-9) ورمزاً خاصاً (@#$%).
+                            {ctx.tBi(
+                              "💡 شروط الرقم السري: يتكون من 8 خانات على الأقل باللغة الإنجليزية فقط (لا يقبل الحروف العربية)، ويشمل حرفاً كبيراً (A-Z) وحرفاً صغيراً (a-z) وأرقاماً (0-9) ورمزاً خاصاً (@#$%).",
+                              "💡 Password rules: At least 8 English characters with uppercase (A-Z), lowercase (a-z), digit (0-9), and symbol (@#$%)."
+                            )}
                           </div>
                         )}
                       </div>
                       <div style={{ marginBottom: "0.75rem" }}>
                         <label style={{ fontSize: "0.78rem", fontWeight: 700, display: "block", marginBottom: "0.2rem" }}>
-                          تأكيد الرقم السري الجديد
+                          {ctx.tBi("تأكيد الرقم السري الجديد", "Confirm New Password")}
                         </label>
                         <input
                           className="input-field"
@@ -5844,7 +7270,7 @@ function renderActiveScreen(ctx) {
                           style={{ minHeight: "38px", fontSize: "0.84rem" }}
                           value={ctx.forgotConfirmPassword}
                           onChange={(e) => ctx.setForgotConfirmPassword(e.target.value.replace(/[\u0600-\u06FF]/g, ""))}
-                          placeholder="أعد إدخال الرقم السري الجديد للتأكيد..."
+                          placeholder={ctx.tBi("أعد إدخال الرقم السري الجديد للتأكيد...", "Re-enter new password to confirm...")}
                           dir="ltr"
                         />
                       </div>
@@ -5855,7 +7281,7 @@ function renderActiveScreen(ctx) {
                           style={{ flex: 1, minHeight: "40px", fontSize: "0.84rem" }}
                           onClick={ctx.handleForgotStep3ResetPassword}
                         >
-                          ✓ حفظ الرقم السري الجديد وتفعيل الدخول الفوري
+                          {ctx.tBi("✓ حفظ الرقم السري الجديد وتفعيل الدخول الفوري", "✓ Save New Password & Enable Sign-In")}
                         </button>
                         <button
                           type="button"
@@ -5863,7 +7289,7 @@ function renderActiveScreen(ctx) {
                           style={{ minHeight: "40px", fontSize: "0.76rem" }}
                           onClick={() => ctx.setForgotStep(2)}
                         >
-                          الرجوع للخطوة السابقة
+                          {ctx.tBi("الرجوع للخطوة السابقة", "Back to Previous Step")}
                         </button>
                       </div>
                     </div>
@@ -5877,7 +7303,7 @@ function renderActiveScreen(ctx) {
                   style={{ width: "100%", minHeight: "46px", fontSize: "0.92rem", fontWeight: 800 }}
                   onClick={() => ctx.handleLoginSubmit()}
                 >
-                  🔐 تسجيل الدخول
+                  {ctx.tBi("🔐 تسجيل الدخول", "🔐 Sign In")}
                 </button>
                 <button
                   className="btn btn-amber"
@@ -5887,7 +7313,7 @@ function renderActiveScreen(ctx) {
                     setActiveScreen("S2");
                   }}
                 >
-                  + مستخدم جديد
+                  {ctx.tBi("+ مستخدم جديد", "+ New User")}
                 </button>
               </div>
 
@@ -5897,16 +7323,18 @@ function renderActiveScreen(ctx) {
                   style={{ background: "none", border: "none", color: "#1F635D", fontWeight: 700, fontSize: "0.8rem", cursor: "pointer" }}
                   onClick={() => ctx.setShowTestCredentialsHelper(!ctx.showTestCredentialsHelper)}
                 >
-                  {ctx.showTestCredentialsHelper ? "▾ إخفاء دليل بيانات الدخول التجريبية للفاحص" : "🔑 عرض دليل اسم المستخدم والرقم السري للفاحص"}
+                  {ctx.showTestCredentialsHelper
+                    ? ctx.tBi("▾ إخفاء دليل بيانات الدخول التجريبية للفاحص", "▾ Hide Demo Evaluator Credentials")
+                    : ctx.tBi("🔑 عرض دليل اسم المستخدم والرقم السري للفاحص", "🔑 Show Evaluator Demo Credentials")}
                 </button>
                 {ctx.showTestCredentialsHelper && (
                   <div style={{ marginTop: "0.45rem", fontSize: "0.77rem", background: "#f8fafc", padding: "0.65rem", borderRadius: "8px", border: "1px solid #cbd5e1", lineHeight: 1.7 }}>
-                    <div>• باحث عن عمل: اسم المستخدم <code dir="ltr">ahmed.osman</code> أو الرقم الوطني <code dir="ltr">19980415231</code> | الرقم السري: <code dir="ltr">JobSeeker@2026</code></div>
-                    <div>• شركة / صاحب عمل: اسم المستخدم <code dir="ltr">company.sd</code> | الرقم السري: <code dir="ltr">Employer@2026</code></div>
-                    <div>• مركز تدريب: اسم المستخدم <code dir="ltr">koica.vtc</code> | الرقم السري: <code dir="ltr">Trainer@2026</code></div>
-                    <div>• مرشد معتمد: اسم المستخدم <code dir="ltr">attestor.sd</code> | الرقم السري: <code dir="ltr">Attestor@2026</code></div>
-                    <div>• محلل حكومي: اسم المستخدم <code dir="ltr">mol.gov.sd</code> | الرقم السري: <code dir="ltr">Analyst@2026</code></div>
-                    <div>• مدير النظام: اسم المستخدم <code dir="ltr">admin.nsis</code> | الرقم السري: <code dir="ltr">Admin@2026</code></div>
+                    <div>• {ctx.tBi("باحث عن عمل: اسم المستخدم", "Job Seeker: Username")} <code dir="ltr">ahmed.osman</code> {ctx.tBi("أو الرقم الوطني", "or National ID")} <code dir="ltr">19980415231</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">JobSeeker@2026</code></div>
+                    <div>• {ctx.tBi("شركة / صاحب عمل: اسم المستخدم", "Employer / Company: Username")} <code dir="ltr">company.sd</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">Employer@2026</code></div>
+                    <div>• {ctx.tBi("مركز تدريب: اسم المستخدم", "Training Center: Username")} <code dir="ltr">koica.vtc</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">Trainer@2026</code></div>
+                    <div>• {ctx.tBi("مرشد معتمد: اسم المستخدم", "Attestor / Mentor: Username")} <code dir="ltr">attestor.sd</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">Attestor@2026</code></div>
+                    <div>• {ctx.tBi("محلل حكومي: اسم المستخدم", "Government Analyst: Username")} <code dir="ltr">mol.gov.sd</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">Analyst@2026</code></div>
+                    <div>• {ctx.tBi("مدير النظام: اسم المستخدم", "System Admin: Username")} <code dir="ltr">admin.nsis</code> | {ctx.tBi("الرقم السري:", "Password:")} <code dir="ltr">Admin@2026</code></div>
                   </div>
                 )}
               </div>
@@ -5956,14 +7384,14 @@ function renderActiveScreen(ctx) {
       const wizardSteps =
         ctx.regRole === "jobseeker"
           ? [
-              { num: 1, title: "نوع الحساب" },
-              { num: 2, title: "البيانات الأساسية" },
-              { num: 3, title: "الوثيقة الرسمية" },
-              { num: 4, title: "التحقق الحيوي" },
+              { num: 1, title: ctx.tBi("نوع الحساب", "Account Type") },
+              { num: 2, title: ctx.tBi("البيانات الأساسية", "Basic Info") },
+              { num: 3, title: ctx.tBi("الوثيقة الرسمية", "Official ID") },
+              { num: 4, title: ctx.tBi("التحقق الحيوي", "Biometrics") },
             ]
           : [
-              { num: 1, title: "نوع الحساب" },
-              { num: 2, title: "البيانات الأساسية" },
+              { num: 1, title: ctx.tBi("نوع الحساب", "Account Type") },
+              { num: 2, title: ctx.tBi("البيانات الأساسية", "Basic Info") },
             ];
       const step = Math.min(ctx.regWizardStep || 1, wizardSteps.length);
       const regThumbMap = {
@@ -5973,15 +7401,15 @@ function renderActiveScreen(ctx) {
         analyst: "/assets/card-government.jpg",
       };
       const REG_STEP_TITLES = [
-        "اختر دورك لنُخصّص لك التجربة والخطوات المناسبة فقط",
-        "بيانات أساسية سريعة ومحمية بحماية مشفّرة",
-        "توثيق إثبات الهوية لضمان الشهادات الرسمية برمز QR",
-        "تحقق حيوي سريع يضمن عدالة الفرص للجميع",
+        ctx.tBi("اختر دورك لنُخصّص لك التجربة والخطوات المناسبة فقط", "Select your role to tailor your platform experience"),
+        ctx.tBi("بيانات أساسية سريعة ومحمية بحماية مشفّرة", "Fast & encrypted essential profile registration"),
+        ctx.tBi("توثيق إثبات الهوية لضمان الشهادات الرسمية برمز QR", "Official ID verification for trusted QR certificates"),
+        ctx.tBi("تحقق حيوي سريع يضمن عدالة الفرص للجميع", "Quick biometric verification ensuring fair opportunities"),
       ];
       const REG_PHRASES = [
-        "تجربة خطوة بخطوة خالية من الازدحام والمشتتات",
-        "مطابقة عادلة تعتمد على مهاراتك مع حماية كاملة لخصوصية بياناتك",
-        "ربط مباشر مع مسارات التدريب الموصى بها",
+        ctx.tBi("تجربة خطوة بخطوة خالية من الازدحام والمشتتات", "Step-by-step distraction-free onboarding"),
+        ctx.tBi("مطابقة عادلة تعتمد على مهاراتك مع حماية كاملة لخصوصية بياناتك", "Fair skill-based matching with full privacy protection"),
+        ctx.tBi("ربط مباشر مع مسارات التدريب الموصى بها", "Direct linkage to recommended training pathways"),
       ];
       const regBannerImg = regThumbMap[ctx.regRole] || "/assets/card-jobseeker.jpg";
       const regStepHeadline = REG_STEP_TITLES[step - 1] || REG_STEP_TITLES[0];
@@ -5992,17 +7420,17 @@ function renderActiveScreen(ctx) {
           <div className="card" style={{ borderTop: "4px solid #1F635D" }}>
             <div className="card-header">
               <div>
-                <h2>إنشاء حساب وطني جديد</h2>
+                <h2>{ctx.tBi("إنشاء حساب وطني جديد", "Create New National Account")}</h2>
                 <p style={{ fontSize: "0.86rem", color: "#5B6B78" }}>
-                  الخطوة {step} من {wizardSteps.length}: {wizardSteps[step - 1].title}
+                  {ctx.tBi(`الخطوة ${step} من ${wizardSteps.length}:`, `Step ${step} of ${wizardSteps.length}:`)} {wizardSteps[step - 1].title}
                 </p>
               </div>
-              <span className="badge badge-green">حماية مشفّرة للبيانات</span>
+              <span className="badge badge-green">{ctx.tBi("حماية مشفّرة للبيانات", "Encrypted Data Protection")}</span>
             </div>
 
             <div className="reg-live-banner">
               <div className="reg-live-thumb">
-                <img src={regBannerImg} alt="معاينة بصرية لدور المستخدم المختار" />
+                <img src={regBannerImg} alt={ctx.tBi("معاينة بصرية لدور المستخدم المختار", "Visual preview of selected role")} />
               </div>
               <div key={`${step}-${ctx.regRole}-${ctx.heroPhraseIdx}`} className="reg-live-text">
                 <strong>{regStepHeadline}</strong>
@@ -6048,33 +7476,33 @@ function renderActiveScreen(ctx) {
             {step === 1 && (
               <div>
                 <h3 style={{ marginBottom: "0.65rem", color: "#223340" }}>
-                  اختر صفة حسابك في المنصة للمتابعة:
+                  {ctx.tBi("اختر صفة حسابك في المنصة للمتابعة:", "Choose your account role to continue:")}
                 </h3>
                 <div className="role-selector-grid">
                   {[
                     {
                       val: "jobseeker",
                       icon: "🎓",
-                      title: "فرد / باحث عن عمل وخريج",
-                      sub: "لبناء الملف المهاري واجتياز التزكية والتقديم على الوظائف ومسار مهارة",
+                      title: ctx.tBi("فرد / باحث عن عمل وخريج", "Individual / Job Seeker & Graduate"),
+                      sub: ctx.tBi("لبناء الملف المهاري واجتياز التزكية والتقديم على الوظائف ومسار مهارة", "Build your skill profile, pass domain exams, and apply to matched jobs"),
                     },
                     {
                       val: "employer",
                       icon: "🏢",
-                      title: "جهة عمل / مؤسسة وشركة",
-                      sub: "لنشر الشواغر واستقطاب الكفاءات عبر مطابقة عادلة تعتمد على المهارات",
+                      title: ctx.tBi("جهة عمل / مؤسسة وشركة", "Employer / Organization & Company"),
+                      sub: ctx.tBi("لنشر الشواغر واستقطاب الكفاءات عبر مطابقة عادلة تعتمد على المهارات", "Post vacancies and hire verified talent via fair skill-based matching"),
                     },
                     {
                       val: "trainer",
                       icon: "📚",
-                      title: "مركز تدريب / مؤسسة تعليمية",
-                      sub: "لنشر البرامج التدريبية وإصدار الشهادات الرقمية برمز QR",
+                      title: ctx.tBi("مركز تدريب / مؤسسة تعليمية", "Training Center / University"),
+                      sub: ctx.tBi("لنشر البرامج التدريبية وإصدار الشهادات الرقمية برمز QR", "Publish accredited training programs and issue QR skill certificates"),
                     },
                     {
                       val: "attestor",
                       icon: "🛡️",
-                      title: "مرشد مجتمعي / مشرف حرفي",
-                      sub: "لتوثيق وتزكية المهارات الحرفية والميدانية في ولايتك",
+                      title: ctx.tBi("مرشد مجتمعي / مشرف حرفي", "Community Attestor / Trade Mentor"),
+                      sub: ctx.tBi("لتوثيق وتزكية المهارات الحرفية والميدانية في ولايتك", "Attest and verify vocational and field craft skills in your state"),
                     },
                   ].map((rc) => (
                     <div
@@ -6103,26 +7531,30 @@ function renderActiveScreen(ctx) {
             {step === 2 && (
               <div>
                 <h3 style={{ marginBottom: "0.75rem", color: "#223340" }}>
-                  البيانات الأساسية والرقم الوطني السوداني
+                  {ctx.tBi("البيانات الأساسية والرقم الوطني السوداني", "Essential Profile & Sudanese National ID")}
                 </h3>
                 <div className="form-grid">
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>الاسم الرباعي الكامل (كما في الرقم الوطني / الجواز)</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.tBi("الاسم الرباعي الكامل (كما في الرقم الوطني / الجواز)", "Full Legal Name (as on National ID / Passport)")}
+                    </label>
                     <input
                       className="input-field"
                       value={ctx.regName}
                       onChange={(e) => ctx.setRegName(e.target.value)}
-                      placeholder="مثال: طارق عبد الرحمن محمد أحمد"
+                      placeholder={ctx.tBi("مثال: طارق عبد الرحمن محمد أحمد", "e.g., Tarig Abdelrahman Mohamed Ahmed")}
                     />
                   </div>
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>الرقم الوطني السوداني الخاص بك</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.tBi("الرقم الوطني السوداني الخاص بك", "Sudanese National ID (11 Digits)")}
+                    </label>
                     <input
                       className="input-field"
                       maxLength={11}
                       value={ctx.regNationalId}
                       onChange={(e) => ctx.setRegNationalId(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                      placeholder="11 رقماً..."
+                      placeholder={ctx.tBi("11 رقماً...", "11 digits...")}
                       dir="ltr"
                       style={{
                         borderColor: isNatIdValid11 ? "#1F635D" : "#CFD8D6",
@@ -6185,18 +7617,62 @@ function renderActiveScreen(ctx) {
                       ))}
                     </select>
                   </div>
-                  <div style={{ gridColumn: "1 / -1" }}>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>الجامعة / الكلية التقنية / معهد التدريب السوداني</label>
+                  <div>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.tBi("الجامعة / الكلية التقنية / معهد التدريب السوداني", "Sudanese University / Technical College / Vocational Institute")}
+                    </label>
                     <select
                       className="input-field"
+                      name="university"
+                      aria-label={ctx.tBi("الجامعة / المعهد", "University / Institute")}
                       value={ctx.regInstitution}
                       onChange={(e) => ctx.setRegInstitution(e.target.value)}
                     >
-                      {ctx.institutionsList.map((inst) => (
-                        <option key={inst.id} value={inst.name}>
-                          {inst.name} ({inst.state} — {inst.type})
+                      {(getUniversitiesCatalog().length > 0 ? getUniversitiesCatalog() : ctx.institutionsList).map((inst) => {
+                        const val = inst.name_ar || inst.name;
+                        const labelText = ctx.lang === "en" ? inst.name_en || inst.name : inst.name_ar || inst.name;
+                        const stateText = ctx.lang === "en" ? inst.state_en || translateStringToEn(inst.state) : inst.state;
+                        return (
+                          <option key={inst.id || val} value={val}>
+                            {labelText} ({stateText})
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.tBi("التخصص الأكاديمي أو المهني الدقيق", "Academic or Vocational Specialization")}
+                    </label>
+                    <select
+                      className="input-field"
+                      name="specialization"
+                      aria-label={ctx.tBi("التخصص", "Specialization")}
+                      value={ctx.regSpecialization}
+                      onChange={(e) => ctx.setRegSpecialization(e.target.value)}
+                    >
+                      {getSpecializationsCatalog().map((sp) => (
+                        <option key={sp.code} value={sp.code}>
+                          {sp.icon} {ctx.lang === "en" ? sp.name_en : sp.name_ar}
                         </option>
                       ))}
+                    </select>
+                  </div>
+                  <div style={{ gridColumn: "1 / -1" }}>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.tBi("الحالة الدراسية / المؤهل التعليمي", "Academic Status / Educational Qualification")}
+                    </label>
+                    <select
+                      className="input-field"
+                      value={ctx.regEducation}
+                      onChange={(e) => ctx.setRegEducation(e.target.value)}
+                    >
+                      <option value="طالب جامعي / خريج حديث">{ctx.tBi("طالب جامعي / خريج حديث", "University Student / Fresh Graduate")}</option>
+                      <option value="بكالوريوس هندسة / تقنية">{ctx.tBi("بكالوريوس هندسة / تقنية", "B.Sc. Engineering / Technology")}</option>
+                      <option value="دبلوم تقني / معهد حرفي">{ctx.tBi("دبلوم تقني / معهد حرفي", "Technical Diploma / Vocational Institute")}</option>
+                      <option value="ثانوي فني / صناعي">{ctx.tBi("ثانوي فني / صناعي", "Technical / Industrial Secondary")}</option>
+                      <option value="تلمذة حرفية ميدانية (بدون مؤهل رسمي)">{ctx.tBi("تلمذة حرفية ميدانية (بدون مؤهل رسمي)", "Field Craft Apprenticeship (No Formal Degree)")}</option>
+                      <option value="دراسات عليا">{ctx.tBi("دراسات عليا", "Postgraduate Studies")}</option>
                     </select>
                   </div>
                 </div>
@@ -6208,33 +7684,33 @@ function renderActiveScreen(ctx) {
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem", marginBottom: "0.85rem" }}>
                   <div>
-                    <h3 style={{ color: "#223340" }}>إثبات الهوية الرسمية ومطابقة الوثيقة</h3>
+                    <h3 style={{ color: "#223340" }}>{ctx.tBi("إثبات الهوية الرسمية ومطابقة الوثيقة", "Official Identity Document Verification")}</h3>
                     <p style={{ fontSize: "0.83rem", color: "#5B6B78" }}>
-                      ارفع صورة بطاقة الرقم الوطني أو جواز السفر وطابق الاسم والرقم مع الحساب:
+                      {ctx.tBi("ارفع صورة بطاقة الرقم الوطني أو جواز السفر وطابق الاسم والرقم مع الحساب:", "Upload your National ID or Passport image and match your name and ID number:")}
                     </p>
                   </div>
                   <span className={`badge ${ctx.kycDocFile && isNameMatchedWithPaper && isNatIdMatchedWithPaper ? "badge-green" : "badge-amber"}`}>
                     {ctx.kycDocFile && isNameMatchedWithPaper && isNatIdMatchedWithPaper
-                      ? "✓ الوثيقة والاسم متطابقة"
-                      : "بانتظار رفع الوثيقة ومطابقتها"}
+                      ? ctx.tBi("✓ الوثيقة والاسم متطابقة", "✓ Document & Name Matched")
+                      : ctx.tBi("بانتظار رفع الوثيقة ومطابقتها", "Awaiting Document Upload & Match")}
                   </span>
                 </div>
 
                 <div className="form-grid">
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>نوع الوثيقة الرسمية</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("نوع الوثيقة الرسمية", "Official Document Type")}</label>
                     <select
                       className="input-field"
                       value={ctx.kycDocType}
                       onChange={(e) => ctx.setKycDocType(e.target.value)}
                     >
-                      <option value="بطاقة الرقم الوطني السوداني">بطاقة الرقم الوطني السوداني</option>
-                      <option value="جواز السفر السوداني الإلكتروني">جواز السفر السوداني الإلكتروني</option>
+                      <option value="بطاقة الرقم الوطني السوداني">{ctx.tBi("بطاقة الرقم الوطني السوداني", "Sudanese National ID Card")}</option>
+                      <option value="جواز السفر السوداني الإلكتروني">{ctx.tBi("جواز السفر السوداني الإلكتروني", "Sudanese e-Passport")}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>رفع صورة الوثيقة</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("رفع صورة الوثيقة", "Upload Document Image")}</label>
                     <input
                       type="file"
                       accept="image/*,.pdf"
@@ -6245,37 +7721,37 @@ function renderActiveScreen(ctx) {
                   </div>
 
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>الاسم المدون في الوثيقة</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("الاسم المدون في الوثيقة", "Name Printed on Document")}</label>
                     <input
                       className="input-field"
                       value={ctx.kycDocNameOnPaper}
                       onChange={(e) => ctx.setKycDocNameOnPaper(e.target.value)}
-                      placeholder="يجب أن يطابق الاسم الرباعي المدخل..."
+                      placeholder={ctx.tBi("يجب أن يطابق الاسم الرباعي المدخل...", "Must match entered full legal name...")}
                     />
                     <div style={{ fontSize: "0.76rem", marginTop: "0.25rem", fontWeight: 700, color: isNameMatchedWithPaper ? "#1C5A54" : "#9E3B42" }}>
-                      {isNameMatchedWithPaper ? "✓ الاسم مطابق للوثيقة" : "يرجى مطابقة الاسم مع الوثيقة"}
+                      {isNameMatchedWithPaper ? ctx.tBi("✓ الاسم مطابق للوثيقة", "✓ Name Matches Document") : ctx.tBi("يرجى مطابقة الاسم مع الوثيقة", "Please match name with document")}
                     </div>
                   </div>
 
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>الرقم الوطني في الوثيقة</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("الرقم الوطني في الوثيقة", "National ID on Document")}</label>
                     <input
                       className="input-field"
                       maxLength={11}
                       value={ctx.kycDocNumberOnPaper}
                       onChange={(e) => ctx.setKycDocNumberOnPaper(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                      placeholder="أدخل الرقم الوطني للمطابقة..."
+                      placeholder={ctx.tBi("أدخل الرقم الوطني للمطابقة...", "Enter National ID to match...")}
                       dir="ltr"
                     />
                     <div style={{ fontSize: "0.76rem", marginTop: "0.25rem", fontWeight: 700, color: isNatIdMatchedWithPaper ? "#1C5A54" : "#9E3B42" }}>
-                      {isNatIdMatchedWithPaper ? "✓ الرقم الوطني مطابق للوثيقة" : "يرجى مطابقة الرقم الوطني"}
+                      {isNatIdMatchedWithPaper ? ctx.tBi("✓ الرقم الوطني مطابق للوثيقة", "✓ National ID Matches Document") : ctx.tBi("يرجى مطابقة الرقم الوطني", "Please match National ID")}
                     </div>
                   </div>
                 </div>
 
                 {ctx.kycDocFile && (
                   <div style={{ padding: "0.65rem 0.9rem", background: "#ECF5F4", border: "1px solid #1F635D", borderRadius: "8px", fontSize: "0.82rem", color: "#174C47" }}>
-                    ✓ <strong>تم حفظ الوثيقة بأمان:</strong> <code>{ctx.kycDocFile.fileName}</code>
+                    ✓ <strong>{ctx.tBi("تم حفظ الوثيقة بأمان:", "Document stored securely:")}</strong> <code>{ctx.kycDocFile.fileName}</code>
                   </div>
                 )}
               </div>
@@ -6425,11 +7901,11 @@ function renderActiveScreen(ctx) {
                     ctx.setRegWizardStep(step - 1);
                   }}
                 >
-                  &rarr; السابق
+                  {ctx.tBi("→ السابق", "← Previous")}
                 </button>
               ) : (
                 <button type="button" className="btn btn-outline" onClick={() => setActiveScreen("S1")}>
-                  العودة لتسجيل الدخول
+                  {ctx.tBi("العودة لتسجيل الدخول", "Back to Sign In")}
                 </button>
               )}
 
@@ -6442,14 +7918,14 @@ function renderActiveScreen(ctx) {
                     if (step === 2 && (!ctx.regName.trim() || !ctx.regPassword.trim())) {
                       ctx.setAuthBanner({
                         type: "error",
-                        text: "يرجى إدخال الاسم الكامل والرقم السري قبل الانتقال للخطوة التالية.",
+                        text: ctx.tBi("يرجى إدخال الاسم الكامل والرقم السري قبل الانتقال للخطوة التالية.", "Please enter your full name and password before proceeding."),
                       });
                       return;
                     }
                     ctx.setRegWizardStep(step + 1);
                   }}
                 >
-                  التالي &larr;
+                  {ctx.tBi("التالي ←", "Next →")}
                 </button>
               ) : (
                 <button
@@ -6457,7 +7933,7 @@ function renderActiveScreen(ctx) {
                   className="btn btn-primary"
                   onClick={() => ctx.handleRegisterNewUser(true)}
                 >
-                  ✓ إتمام إنشاء الحساب الآن
+                  {ctx.tBi("✓ إتمام إنشاء الحساب الآن", "✓ Complete Registration Now")}
                 </button>
               )}
             </div>
@@ -6484,20 +7960,25 @@ function renderActiveScreen(ctx) {
             }}
           >
             <span className="badge" style={{ background: "rgba(255,255,255,0.16)", color: "#FAF3E8", marginBottom: "0.35rem" }}>
-              خدمة الهواتف الأساسية بدون إنترنت (USSD / SMS)
+              {ctx.tBi("خدمة الهواتف الأساسية بدون إنترنت (USSD / SMS)", "Offline Feature Phone Service (USSD / SMS)")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.3rem", marginBottom: "0.25rem" }}>
-              محاكي الهواتف الأساسية بدون دخول للمنصة
+              {ctx.tBi("محاكي الهواتف الأساسية بدون دخول للمنصة", "Feature Phone Simulator (No Web Login Required)")}
             </h2>
             <p style={{ color: "#E3EAE8", fontSize: "0.86rem" }}>
-              يعمل برقم الهاتف المتصل (MSISDN) مباشرة مع سقف 182 بايت لـ USSD و70 حرفاً لـ SMS.
+              {ctx.tBi(
+                "يعمل برقم الهاتف المتصل (MSISDN) مباشرة مع سقف 182 بايت لـ USSD و70 حرفاً لـ SMS.",
+                "Operates directly via Caller MSISDN with 182-byte USSD and 70-character SMS limits."
+              )}
             </p>
           </div>
 
           <div className="card" style={{ padding: "1rem 1.25rem" }}>
             <div className="form-grid" style={{ alignItems: "end", marginBottom: "0.5rem" }}>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.84rem" }}>اختر رقم مواطن للمحاكاة</label>
+                <label style={{ fontWeight: 700, fontSize: "0.84rem" }}>
+                  {ctx.tBi("اختر رقم مواطن للمحاكاة", "Select Citizen Phone for Simulation")}
+                </label>
                 <select
                   className="input-field"
                   value={ctx.publicGatewayPhone}
@@ -6505,13 +7986,15 @@ function renderActiveScreen(ctx) {
                 >
                   {jobseekerPhones.map((acc) => (
                     <option key={acc.phone} value={acc.phone}>
-                      {acc.full_name} — {acc.phone} ({acc.region})
+                      {acc.full_name} — {acc.phone} ({ctx.lang === "en" ? translateStringToEn(acc.region) : acc.region})
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.84rem" }}>أو اكتب رقم الهاتف المتصل (MSISDN)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.84rem" }}>
+                  {ctx.tBi("أو اكتب رقم الهاتف المتصل (MSISDN)", "Or Enter Caller Phone (MSISDN)")}
+                </label>
                 <input
                   className="input-field"
                   dir="ltr"
@@ -6522,11 +8005,11 @@ function renderActiveScreen(ctx) {
               </div>
             </div>
             <div style={{ fontSize: "0.84rem", color: "#1C5A54", fontWeight: 700 }}>
-              المرتبط حالياً:{" "}
+              {ctx.tBi("المرتبط حالياً:", "Currently Linked Citizen:")}{" "}
               <strong>
                 {matchedCitizen
-                  ? `${matchedCitizen.full_name} (${matchedCitizen.region})`
-                  : "مواطن جديد (سيُنشأ حسابه تلقائياً عند إرسال الأمر)"}
+                  ? `${matchedCitizen.full_name} (${ctx.lang === "en" ? translateStringToEn(matchedCitizen.region) : matchedCitizen.region})`
+                  : ctx.tBi("مواطن جديد (سيُنشأ حسابه تلقائياً عند إرسال الأمر)", "New Citizen (Account auto-created on first command)")}
               </strong>
             </div>
           </div>
@@ -6537,14 +8020,14 @@ function renderActiveScreen(ctx) {
               className={`ui-tab-btn ${(ctx.s3Tab || "ussd") === "ussd" ? "active" : ""}`}
               onClick={() => ctx.setS3Tab("ussd")}
             >
-              محاكي قائمة USSD (*XXX#)
+              {ctx.tBi("محاكي قائمة USSD (*XXX#)", "USSD Menu Simulator (*XXX#)")}
             </button>
             <button
               type="button"
               className={`ui-tab-btn ${ctx.s3Tab === "sms" ? "active" : ""}`}
               onClick={() => ctx.setS3Tab("sms")}
             >
-              محاكي أوامر الرسائل النصية (SMS)
+              {ctx.tBi("محاكي أوامر الرسائل النصية (SMS)", "SMS Commands Simulator")}
             </button>
           </div>
 
@@ -6552,43 +8035,43 @@ function renderActiveScreen(ctx) {
             {(ctx.s3Tab || "ussd") === "ussd" ? (
               <div>
                 <div className="card-header">
-                  <h3>محاكي شجرة USSD (*XXX#)</h3>
+                  <h3>{ctx.tBi("محاكي شجرة USSD (*XXX#)", "USSD Tree Simulator (*XXX#)")}</h3>
                   <button
                     type="button"
                     className="btn btn-outline"
                     style={{ minHeight: "34px", fontSize: "0.8rem" }}
                     onClick={() => ctx.handleSendUssd("*XXX#")}
                   >
-                    إعادة ضبط (*XXX#)
+                    {ctx.tBi("إعادة ضبط (*XXX#)", "Reset (*XXX#)")}
                   </button>
                 </div>
                 <div className="phone-frame" style={{ maxWidth: "460px", margin: "0 auto" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem", fontSize: "0.8rem" }}>
-                    <span>محاكي USSD (*XXX#)</span>
-                    <span>{ctx.ussdBytes} / 182 بايت ✓</span>
+                    <span>{ctx.tBi("محاكي USSD (*XXX#)", "USSD Simulator (*XXX#)")}</span>
+                    <span>{ctx.ussdBytes} / 182 {ctx.tBi("بايت ✓", "bytes ✓")}</span>
                   </div>
                   <div className="ussd-screen">{ctx.ussdText}</div>
                   <div style={{ display: "flex", gap: "0.5rem" }}>
                     <input
                       className="input-field"
-                      placeholder="أدخل 1..5 أو 0 أو *"
+                      placeholder={ctx.tBi("أدخل 1..5 أو 0 أو *", "Enter 1..5 or 0 or *")}
                       value={ctx.ussdInput}
                       onChange={(e) => ctx.setUssdInput(e.target.value)}
                     />
                     <button className="btn btn-amber" onClick={() => ctx.handleSendUssd()}>
-                      إرسال
+                      {ctx.tBi("إرسال", "Send")}
                     </button>
                   </div>
                 </div>
                 <div style={{ marginTop: "0.9rem", display: "flex", gap: "0.4rem", flexWrap: "wrap", justifyContent: "center" }}>
                   {[
-                    { code: "1", label: "1: تسجيل" },
-                    { code: "2", label: "2: مهاراتي" },
-                    { code: "3", label: "3: تقييم سريع" },
-                    { code: "4", label: "4: الفرص" },
-                    { code: "5", label: "5: الشهادات" },
-                    { code: "0", label: "0: اللغة" },
-                    { code: "*XXX#", label: "*: الرئيسية" },
+                    { code: "1", label: ctx.tBi("1: تسجيل", "1: Register") },
+                    { code: "2", label: ctx.tBi("2: مهاراتي", "2: My Skills") },
+                    { code: "3", label: ctx.tBi("3: تقييم سريع", "3: Quick Quiz") },
+                    { code: "4", label: ctx.tBi("4: الفرص", "4: Jobs") },
+                    { code: "5", label: ctx.tBi("5: الشهادات", "5: Certificates") },
+                    { code: "0", label: ctx.tBi("0: اللغة", "0: Language") },
+                    { code: "*XXX#", label: ctx.tBi("*: الرئيسية", "*: Main Menu") },
                   ].map((btn) => (
                     <button
                       key={btn.code}
@@ -6604,23 +8087,30 @@ function renderActiveScreen(ctx) {
               </div>
             ) : (
               <div>
-                <h3 style={{ marginBottom: "0.4rem" }}>محاكي أوامر الرسائل النصية القصيرة (SMS)</h3>
+                <h3 style={{ marginBottom: "0.4rem" }}>{ctx.tBi("محاكي أوامر الرسائل النصية القصيرة (SMS)", "SMS Short-Code Simulator")}</h3>
                 <p style={{ fontSize: "0.86rem", color: "#5B6B78", marginBottom: "0.85rem" }}>
-                  اضغط على أي أمر لمعاينة رد البوابة المقتضب (&le; 70 حرفاً):
+                  {ctx.tBi("اضغط على أي أمر لمعاينة رد البوابة المقتضب (≤ 70 حرفاً):", "Click any command to preview the compact SMS gateway reply (≤ 70 chars):")}
                 </p>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-                  {["تسجيل", "مهاراتي", "وظائف", "فجوة", "تقييم", "توقف"].map((cmd) => (
+                  {[
+                    { cmd: "تسجيل", label: ctx.tBi("تسجيل", "REGISTER") },
+                    { cmd: "مهاراتي", label: ctx.tBi("مهاراتي", "MYSKILLS") },
+                    { cmd: "وظائف", label: ctx.tBi("وظائف", "JOBS") },
+                    { cmd: "فجوة", label: ctx.tBi("فجوة", "GAP") },
+                    { cmd: "تقييم", label: ctx.tBi("تقييم", "QUIZ") },
+                    { cmd: "توقف", label: ctx.tBi("توقف", "STOP") },
+                  ].map((item) => (
                     <button
-                      key={cmd}
-                      className={`btn ${ctx.smsCommand === cmd ? "btn-primary" : "btn-outline"}`}
-                      onClick={() => ctx.handleSendSms(cmd)}
+                      key={item.cmd}
+                      className={`btn ${ctx.smsCommand === item.cmd ? "btn-primary" : "btn-outline"}`}
+                      onClick={() => ctx.handleSendSms(item.cmd)}
                     >
-                      {cmd}
+                      {item.label}
                     </button>
                   ))}
                 </div>
                 <div style={{ padding: "1rem", borderRadius: "10px", background: "#F0F4F3", border: "1px solid #E3EAE8" }}>
-                  <strong>رد بوابة SMS الفوري:</strong>
+                  <strong>{ctx.tBi("رد بوابة SMS الفوري:", "Instant SMS Gateway Reply:")}</strong>
                   <p style={{ marginTop: "0.35rem", fontWeight: 700, color: "#223340" }}>{ctx.smsReply}</p>
                 </div>
               </div>
@@ -6628,10 +8118,10 @@ function renderActiveScreen(ctx) {
 
             <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid #E3EAE8", display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
               <button className="btn btn-primary" onClick={() => setActiveScreen("S1")}>
-                العودة لتسجيل الدخول
+                {ctx.tBi("العودة لتسجيل الدخول", "Back to Sign In")}
               </button>
               <button className="btn btn-outline" onClick={() => setActiveScreen("E5")}>
-                التحقق من الشهادات الرقمية
+                {ctx.tBi("التحقق من الشهادات الرقمية", "Verify Digital Certificates")}
               </button>
             </div>
           </div>
@@ -6648,21 +8138,21 @@ function renderActiveScreen(ctx) {
       const readinessPct = Math.max(0, Math.min(100, 100 - Math.round(ctx.totalDynamicGapPct || 0)));
       const COACH_TIPS = [
         {
-          title: "أكمل ملفك ومهاراتك الأساسية",
-          desc: "حدّد مستواك الحالي ومؤهلك الأكاديمي لنضبط مسارك تلقائياً.",
-          cta: "فتح ملفي ومهاراتي ←",
+          title: ctx.tBi("أكمل ملفك ومهاراتك الأساسية", "Complete Your Profile & Core Skills"),
+          desc: ctx.tBi("حدّد مستواك الحالي ومؤهلك الأكاديمي لنضبط مسارك تلقائياً.", "Set your specialization and current skill levels to calibrate your career path."),
+          cta: ctx.tBi("فتح ملفي ومهاراتي ←", "Open Profile & Skills →"),
           target: "J2",
         },
         {
-          title: "ثبّت مهاراتك بتقييم عملي خالٍ من المشتتات",
-          desc: "اجتياز الاختبار يرفع ثقة المطابقة لدى الشركات ويمنحك توثيقاً آلياً.",
-          cta: "بدء تقييم عملي ←",
+          title: ctx.tBi("ثبّت مهاراتك بتقييم عملي خالٍ من المشتتات", "Verify Skills via Distraction-Free Practical Exam"),
+          desc: ctx.tBi("اجتياز الاختبار يرفع ثقة المطابقة لدى الشركات ويمنحك توثيقاً آلياً.", "Passing practical tests boosts employer match confidence and awards auto-attestation."),
+          cta: ctx.tBi("بدء تقييم عملي ←", "Start Practical Assessment →"),
           target: "J4",
         },
         {
-          title: "راقب فرصك المطابقة وبطاقة QR",
-          desc: "تصفّح الوظائف الملائمة لمهاراتك وشارك بطاقة المهارة الرقمية.",
-          cta: "استعراض الفرص ←",
+          title: ctx.tBi("راقب فرصك المطابقة وبطاقة QR", "Track Matched Jobs & Digital QR Card"),
+          desc: ctx.tBi("تصفّح الوظائف الملائمة لمهاراتك وشارك بطاقة المهارة الرقمية.", "Browse jobs matched to your domain skills and share your verified QR Skill Card."),
+          cta: ctx.tBi("استعراض الفرص ←", "Browse Opportunities →"),
           target: "J8",
         },
       ];
@@ -6672,17 +8162,24 @@ function renderActiveScreen(ctx) {
           {/* ترويسة SaaS هادئة بدون تكدّس */}
           <div className="saas-page-header">
             <div>
-              <h2>مرحباً، {ctx.currentUser.full_name}</h2>
-              <p>
-                {ctx.selectedInstitution} • {ctx.academicSpecialization} ({ctx.currentUser.region})
-              </p>
+              <h2>{ctx.tBi("مرحباً،", "Welcome,")} {ctx.currentUser.full_name}</h2>
+              <div className="nsis-pills-row" style={{ marginTop: "0.35rem" }}>
+                <span className="nsis-uni-pill">
+                  🏛️ {typeof window !== "undefined" && typeof window.nsisUniversityLabel === "function" ? window.nsisUniversityLabel(ctx.selectedInstitution, ctx.lang) : ctx.selectedInstitution}
+                </span>
+                <span className="nsis-domain-pill">
+                  {ctx.activeDomainSpecMeta.icon || "🎓"}{" "}
+                  {ctx.lang === "en" ? ctx.activeDomainSpecMeta.name_en : ctx.activeDomainSpecMeta.name_ar}
+                </span>
+                <span className="badge badge-navy">📍 {ctx.lang === "en" ? translateStringToEn(ctx.currentUser.region) : ctx.currentUser.region}</span>
+              </div>
             </div>
             <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
               <button type="button" className="btn btn-primary" onClick={() => setActiveScreen("J4")}>
-                ⚡ بدء تقييم عملي
+                {ctx.tBi("⚡ بدء تقييم عملي", "⚡ Start Practical Assessment")}
               </button>
               <button type="button" className="btn btn-outline" onClick={() => ctx.setShowIntentModal(true)}>
-                ✨ دليل سريع
+                {ctx.tBi("✨ دليل سريع", "✨ Quick Guide")}
               </button>
             </div>
           </div>
@@ -6692,14 +8189,14 @@ function renderActiveScreen(ctx) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
                 <div>
                   <h3 style={{ color: "#8F6432", marginBottom: "0.25rem" }}>
-                    لنبدأ بإعداد ملفك المهاري
+                    {ctx.tBi("لنبدأ بإعداد ملفك المهاري", "Let's Set Up Your Skills Profile")}
                   </h3>
                   <p style={{ fontSize: "0.88rem", color: "#485966" }}>
-                    أضف مهاراتك ومسارك المستهدف لتفعيل التقييم والمطابقة الوظيفية.
+                    {ctx.tBi("أضف مهاراتك ومسارك المستهدف لتفعيل التقييم والمطابقة الوظيفية.", "Add your domain skills and career target to activate assessments and job matching.")}
                   </p>
                 </div>
                 <button className="btn btn-amber" onClick={() => setActiveScreen("J2")}>
-                  إعداد ملفي ومهاراتي &larr;
+                  {ctx.tBi("إعداد ملفي ومهاراتي ←", "Set Up Profile & Skills →")}
                 </button>
               </div>
             </div>
@@ -6710,10 +8207,11 @@ function renderActiveScreen(ctx) {
             <div className="ipsos-progress-head">
               <div>
                 <strong style={{ fontSize: "1rem", color: "#223340" }}>
-                  اكتمال جاهزيتك لمسار «{ctx.activeTrack.title}»
+                  {ctx.tBi("اكتمال جاهزيتك لمسار", "Readiness for target track:")}{" "}
+                  «{ctx.lang === "en" ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title)) : ctx.activeTrack.title}»
                 </strong>
                 <p style={{ fontSize: "0.82rem", color: "#5B6B78", margin: "2px 0 0" }}>
-                  المهارات الموثّقة: <strong>{verifiedCount} / {ctx.skills.length}</strong> • رمز المرشح: <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong>
+                  {ctx.tBi("المهارات الموثّقة:", "Verified Skills:")} <strong>{verifiedCount} / {ctx.skills.length}</strong> • {ctx.tBi("رمز المرشح:", "Candidate Alias:")} <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong>
                 </p>
               </div>
               <button
@@ -6721,14 +8219,14 @@ function renderActiveScreen(ctx) {
                 className="btn btn-amber"
                 onClick={() => setActiveScreen(ctx.totalDynamicGapPct > 25 ? "J6" : "J9")}
               >
-                {ctx.totalDynamicGapPct > 25 ? "سد الفجوة الآن ←" : "عرض بطاقة المهارة QR ←"}
+                {ctx.totalDynamicGapPct > 25 ? ctx.tBi("سد الفجوة الآن ←", "Close Gaps Now →") : ctx.tBi("عرض بطاقة المهارة QR ←", "View QR Skill Card →")}
               </button>
             </div>
             <div className="ipsos-bar-row">
               <div className="ipsos-bar-track">
                 <div className="ipsos-bar-fill" style={{ width: `${readinessPct}%` }} />
               </div>
-              <span className="ipsos-milestone-pill">★ {readinessPct}% جاهزية</span>
+              <span className="ipsos-milestone-pill">★ {readinessPct}% {ctx.tBi("جاهزية", "Readiness")}</span>
             </div>
           </div>
 
@@ -6736,11 +8234,11 @@ function renderActiveScreen(ctx) {
           <div className="auth0-flow-wrap">
             <div className="auth0-flow-bar">
               {[
-                { label: "1. الملف", code: "J2", done: ctx.skills.length > 0 },
-                { label: "2. التقييم", code: "J4", done: verifiedCount > 0 },
-                { label: "3. التدريب", code: "J6", done: ctx.totalDynamicGapPct <= 25 },
-                { label: "4. المطابقة", code: "J8", done: ctx.calibratedConfidence >= 0.85 },
-                { label: "5. بطاقة QR", code: "J9", done: ctx.certificatesList.length > 0 },
+                { label: ctx.tBi("1. الملف", "1. Profile"), code: "J2", done: ctx.skills.length > 0 },
+                { label: ctx.tBi("2. التقييم", "2. Exam"), code: "J4", done: verifiedCount > 0 },
+                { label: ctx.tBi("3. التدريب", "3. Training"), code: "J6", done: ctx.totalDynamicGapPct <= 25 },
+                { label: ctx.tBi("4. المطابقة", "4. Matching"), code: "J8", done: ctx.calibratedConfidence >= 0.85 },
+                { label: ctx.tBi("5. بطاقة QR", "5. QR Card"), code: "J9", done: ctx.certificatesList.length > 0 },
               ].map((node, idx, arr) => (
                 <React.Fragment key={node.code}>
                   <button
@@ -6760,7 +8258,7 @@ function renderActiveScreen(ctx) {
               <div className="auth0-coach-popover">
                 <div>
                   <span style={{ fontSize: "0.75rem", fontWeight: 800, color: "#1F635D" }}>
-                    إرشاد سريع ({(ctx.coachTipStep % COACH_TIPS.length) + 1} من {COACH_TIPS.length})
+                    {ctx.tBi(`إرشاد سريع (${(ctx.coachTipStep % COACH_TIPS.length) + 1} من ${COACH_TIPS.length})`, `Quick Tip (${(ctx.coachTipStep % COACH_TIPS.length) + 1} of ${COACH_TIPS.length})`)}
                   </span>
                   <div style={{ fontWeight: 800, color: "#223340", fontSize: "0.92rem" }}>{activeTip.title}</div>
                   <div style={{ fontSize: "0.82rem", color: "#526370" }}>{activeTip.desc}</div>
@@ -6780,11 +8278,11 @@ function renderActiveScreen(ctx) {
                     style={{ minHeight: "34px", padding: "0.25rem 0.7rem", fontSize: "0.8rem" }}
                     onClick={() => ctx.setCoachTipStep((s) => (s + 1) % COACH_TIPS.length)}
                   >
-                    التالي
+                    {ctx.tBi("التالي", "Next")}
                   </button>
                   <button
                     type="button"
-                    aria-label="إغلاق الإرشاد"
+                    aria-label={ctx.tBi("إغلاق الإرشاد", "Dismiss Tip")}
                     style={{ background: "none", border: "none", color: "#64748B", fontWeight: 800, cursor: "pointer", padding: "0.25rem" }}
                     onClick={() => ctx.setCoachTipStep(-1)}
                   >
@@ -6801,14 +8299,14 @@ function renderActiveScreen(ctx) {
               className={`saas-underline-tab ${(ctx.j1Tab || "overview") === "overview" ? "active" : ""}`}
               onClick={() => ctx.setJ1Tab("overview")}
             >
-              الخدمات ومخطط المهارات
+              {ctx.tBi("الخدمات ومخطط المهارات", "Services & Skills Radar")}
             </button>
             <button
               type="button"
               className={`saas-underline-tab ${ctx.j1Tab === "jobs" ? "active" : ""}`}
               onClick={() => ctx.setJ1Tab("jobs")}
             >
-              الوظائف المطابقة ({Object.values(ctx.CAREER_TRACKS).length})
+              {ctx.tBi("الوظائف المطابقة", "Matched Jobs")} ({Object.values(ctx.CAREER_TRACKS).length})
             </button>
           </div>
 
@@ -6819,9 +8317,9 @@ function renderActiveScreen(ctx) {
                 <div className="card">
                   <div className="card-header">
                     <div>
-                      <h3>أفضل الوظائف المطابقة لملفك المهاري</h3>
+                      <h3>{ctx.tBi("أفضل الوظائف المطابقة لملفك المهاري", "Top Domain-Matched Jobs for Your Profile")}</h3>
                       <p style={{ fontSize: "0.84rem", color: "#5B6B78" }}>
-                        مرتبة بناءً على مهاراتك وطموحك ({ctx.activeTrack.title})
+                        {ctx.tBi("مرتبة بناءً على مهاراتك وطموحك", "Ranked based on your verified domain skills")} ({ctx.lang === "en" ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title)) : ctx.activeTrack.title})
                       </p>
                     </div>
                     <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
@@ -6831,10 +8329,10 @@ function renderActiveScreen(ctx) {
                         style={{ minHeight: "34px", padding: "0.25rem 0.75rem", fontSize: "0.78rem" }}
                         onClick={ctx.triggerAiReAnalysis}
                       >
-                        تحديث التحليل الذكي
+                        {ctx.tBi("تحديث التحليل الذكي", "Refresh Smart Analysis")}
                       </button>
                       <button className="btn btn-outline" onClick={() => setActiveScreen("J8")}>
-                        تفاصيل المطابقة
+                        {ctx.tBi("تفاصيل المطابقة", "Match Details")}
                       </button>
                     </div>
                   </div>
@@ -6865,18 +8363,21 @@ function renderActiveScreen(ctx) {
                           }}
                         >
                           <div style={{ display: "flex", gap: "0.95rem", alignItems: "flex-start" }}>
-                            <div className="job-company-logo">{trk.org.slice(0, 2)}</div>
+                            <div className="job-company-logo">{(ctx.lang === "en" ? trk.org_en || trk.org : trk.org).slice(0, 2)}</div>
                             <div>
                               <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", flexWrap: "wrap" }}>
-                                <h4 style={{ fontSize: "1.02rem", color: "#1F635D", fontWeight: 800 }}>{trk.title}</h4>
-                                {isPrimary && <span className="badge badge-navy">مسارك المختار</span>}
+                                <h4 style={{ fontSize: "1.02rem", color: "#1F635D", fontWeight: 800 }}>
+                                  {ctx.lang === "en" ? (trk.title_en || translateStringToEn(trk.title)) : trk.title}
+                                </h4>
+                                {isPrimary && <span className="badge badge-navy">{ctx.tBi("مسارك المختار", "Selected Track")}</span>}
                               </div>
                               <div style={{ fontSize: "0.85rem", color: "#485966", fontWeight: 600, marginTop: "0.15rem" }}>
-                                {trk.org} • تقديم يحمي خصوصية بياناتك
+                                {ctx.lang === "en" ? (trk.org_en || translateStringToEn(trk.org)) : trk.org} • {ctx.tBi("تقديم يحمي خصوصية بياناتك", "Privacy-Protected Application")}
                               </div>
                               <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginTop: "0.55rem" }}>
                                 {trk.required.map((r) => {
                                   const hasSk = ctx.skills.find((s) => s.name_ar === r.name_ar);
+                                  const skLbl = ctx.lang === "en" ? (r.name_en || translateStringToEn(r.name_ar)) : r.name_ar;
                                   return (
                                     <span
                                       key={r.name_ar}
@@ -6888,15 +8389,18 @@ function renderActiveScreen(ctx) {
                                           : "badge-red"
                                       }`}
                                     >
-                                      {hasSk ? `✓ ${r.name_ar} (${hasSk.level}/${r.req_level})` : `ينقصك: ${r.name_ar}`}
+                                      {hasSk ? `✓ ${skLbl} (${hasSk.level}/${r.req_level})` : `${ctx.tBi("ينقصك:", "Missing:")} ${skLbl}`}
                                     </span>
                                   );
                                 })}
                               </div>
                               <div className="xai-explanation-badge">
-                                <span>تفسير المطابقة:</span>
+                                <span>{ctx.tBi("تفسير المطابقة:", "XAI Match Reason:")}</span>
                                 <span>
-                                  تطابق {matchedCount} من {trk.required.length} مهارات في قطاع ({trk.sector})
+                                  {ctx.tBi(
+                                    `تطابق ${matchedCount} من ${trk.required.length} مهارات في قطاع (${trk.sector})`,
+                                    `Matched ${matchedCount} of ${trk.required.length} skills in (${trk.sector_en || translateStringToEn(trk.sector)})`
+                                  )}
                                 </span>
                               </div>
                             </div>
@@ -6904,7 +8408,7 @@ function renderActiveScreen(ctx) {
 
                           <div className="match-score-ring">
                             <span className="score-val">{matchPct}%</span>
-                            <span className="score-lbl">ثقة المطابقة</span>
+                            <span className="score-lbl">{ctx.tBi("ثقة المطابقة", "Match Confidence")}</span>
                           </div>
                         </div>
                       );
@@ -6921,42 +8425,42 @@ function renderActiveScreen(ctx) {
                   <button type="button" className="airtable-tile" onClick={() => setActiveScreen("J2")}>
                     <span className="airtable-tile-icon mint">✏️</span>
                     <div>
-                      <strong>ملفي ومهاراتي</strong>
-                      <span>إدارة الخبرة والمسار المستهدف</span>
+                      <strong>{ctx.tBi("ملفي ومهاراتي", "My Profile & Skills")}</strong>
+                      <span>{ctx.tBi("إدارة الخبرة والمسار المستهدف", "Manage specialization, experience & target")}</span>
                     </div>
                   </button>
                   <button type="button" className="airtable-tile" onClick={() => setActiveScreen("J4")}>
                     <span className="airtable-tile-icon sky">⚡</span>
                     <div>
-                      <strong>التقييم العملي</strong>
-                      <span>وضع اختبار هادئ مع مؤقت مرن</span>
+                      <strong>{ctx.tBi("التقييم العملي", "Practical Assessment")}</strong>
+                      <span>{ctx.tBi("وضع اختبار هادئ مع مؤقت مرن", "Focused domain exam with flexible timer")}</span>
                     </div>
                   </button>
                   <button type="button" className="airtable-tile" onClick={() => setActiveScreen("J7")}>
                     <span className="airtable-tile-icon amber">🎓</span>
                     <div>
-                      <strong>مسار التعلّم الموجّه</strong>
-                      <span>دورات مركّزة لسد الفجوات</span>
+                      <strong>{ctx.tBi("مسار التعلّم الموجّه", "Guided Learning Path")}</strong>
+                      <span>{ctx.tBi("دورات مركّزة لسد الفجوات", "Focused courses to close skill gaps")}</span>
                     </div>
                   </button>
                   <button type="button" className="airtable-tile" onClick={() => setActiveScreen("J11")}>
                     <span className="airtable-tile-icon slate">🏢</span>
                     <div>
-                      <strong>دليل الشركات والجامعات</strong>
-                      <span>استكشف الجهات والفرص المعتمدة</span>
+                      <strong>{ctx.tBi("دليل الشركات والجامعات", "Companies & Universities")}</strong>
+                      <span>{ctx.tBi("استكشف الجهات والفرص المعتمدة", "Explore accredited entities & openings")}</span>
                     </div>
                   </button>
                 </div>
 
                 <div className="card">
                   <div className="card-header">
-                    <h3>نظرة سريعة على توازن مهاراتك مع السوق</h3>
+                    <h3>{ctx.tBi("نظرة سريعة على توازن مهاراتك مع السوق", "Quick Radar of Your Skills vs. Market")}</h3>
                     <button
                       className="btn btn-outline"
                       style={{ minHeight: "34px", padding: "0.25rem 0.85rem", fontSize: "0.8rem" }}
                       onClick={() => setActiveScreen("J6")}
                     >
-                      تحليل الجاهزية التفصيلي ←
+                      {ctx.tBi("تحليل الجاهزية التفصيلي ←", "Detailed Readiness Analysis →")}
                     </button>
                   </div>
 
@@ -6964,7 +8468,10 @@ function renderActiveScreen(ctx) {
 
                   {biggestGapRow && biggestGapRow.weighted_gap > 0 ? (
                     <div className="alert-banner" style={{ marginTop: "0.75rem" }}>
-                      <strong>التوصية الأهم الآن:</strong> سدّ فجوة مهارة <strong>«{biggestGapRow.name_ar}»</strong> يرفع جاهزيتك فوراً.
+                      <strong>{ctx.tBi("التوصية الأهم الآن:", "Top Priority Recommendation:")}</strong>{" "}
+                      {ctx.tBi("سدّ فجوة مهارة", "Closing your skill gap in")}{" "}
+                      <strong>«{ctx.lang === "en" ? (biggestGapRow.name_en || translateStringToEn(biggestGapRow.name_ar)) : biggestGapRow.name_ar}»</strong>{" "}
+                      {ctx.tBi("يرفع جاهزيتك فوراً.", "raises your readiness immediately.")}
                       <div style={{ marginTop: "0.55rem", display: "flex", gap: "0.5rem" }}>
                         <button
                           className="btn btn-primary"
@@ -6974,20 +8481,21 @@ function renderActiveScreen(ctx) {
                             setActiveScreen("J4");
                           }}
                         >
-                          بدء التقييم
+                          {ctx.tBi("بدء التقييم", "Start Assessment")}
                         </button>
                         <button
                           className="btn btn-amber"
                           style={{ minHeight: "34px", padding: "0.25rem 0.75rem", fontSize: "0.8rem" }}
                           onClick={() => setActiveScreen("J7")}
                         >
-                          عرض الدورة المقترحة
+                          {ctx.tBi("عرض الدورة المقترحة", "View Recommended Course")}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="alert-banner" style={{ borderColor: "#1F635D", background: "#ECF5F4", color: "#1C5A54" }}>
-                      ✓ مهاراتك تغطي كافة متطلبات مسار «{ctx.activeTrack.title}».
+                      ✓ {ctx.tBi("مهاراتك تغطي كافة متطلبات مسار", "Your skills cover all requirements for")}{" "}
+                      «{ctx.lang === "en" ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title)) : ctx.activeTrack.title}».
                     </div>
                   )}
                 </div>
@@ -7006,10 +8514,13 @@ function renderActiveScreen(ctx) {
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #213442 0%, #1F5E5B 100%)", color: "#ffffff" }}>
             <h2 style={{ color: "#ffffff", fontSize: "1.3rem", marginBottom: "0.25rem" }}>
-              {ctx.currentUser.full_name} — {ctx.selectedInstitution}
+              {ctx.currentUser.full_name} — {typeof window !== "undefined" && typeof window.nsisUniversityLabel === "function" ? window.nsisUniversityLabel(ctx.selectedInstitution, ctx.lang) : ctx.selectedInstitution}
             </h2>
             <p style={{ color: "#E3EAE8", fontSize: "0.86rem" }}>
-              إدارة الملف المهني والمهارات والسيرة الذاتية وتوثيق الهوية في أقسام مرتبة.
+              {ctx.tBi(
+                "إدارة الملف المهني والمهارات والسيرة الذاتية وتوثيق الهوية في أقسام مرتبة.",
+                "Manage your professional profile, specialization, skills, CV, and verified identity in organized tabs."
+              )}
             </p>
           </div>
 
@@ -7019,28 +8530,28 @@ function renderActiveScreen(ctx) {
               className={`ui-tab-btn ${(ctx.j2Tab || "academic") === "academic" ? "active" : ""}`}
               onClick={() => ctx.setJ2Tab("academic")}
             >
-              1. المؤهل والمسار
+              {ctx.tBi("1. المؤهل والمسار", "1. University & Specialization")}
             </button>
             <button
               type="button"
               className={`ui-tab-btn ${ctx.j2Tab === "skills" ? "active" : ""}`}
               onClick={() => ctx.setJ2Tab("skills")}
             >
-              2. مهاراتي والتزكية
+              {ctx.tBi("2. مهاراتي والتزكية", "2. My Skills & Attestation")}
             </button>
             <button
               type="button"
               className={`ui-tab-btn ${ctx.j2Tab === "cv" ? "active" : ""}`}
               onClick={() => ctx.setJ2Tab("cv")}
             >
-              3. السيرة والخبرات
+              {ctx.tBi("3. السيرة والخبرات", "3. CV & Experience")}
             </button>
             <button
               type="button"
               className={`ui-tab-btn ${ctx.j2Tab === "identity" ? "active" : ""}`}
               onClick={() => ctx.setJ2Tab("identity")}
             >
-              4. الهوية والتوثيق
+              {ctx.tBi("4. الهوية والتوثيق", "4. Identity & Verification")}
             </button>
           </div>
 
@@ -7049,106 +8560,113 @@ function renderActiveScreen(ctx) {
           <div className="card">
             <div className="card-header">
               <div>
-                <h2>1) الهوية الأكاديمية والاهتمام الوظيفي المستهدف — {ctx.currentUser.full_name}</h2>
+                <h2>{ctx.tBi("1) الهوية الأكاديمية والاهتمام الوظيفي المستهدف", "1) Academic Identity & Target Career Track")} — {ctx.currentUser.full_name}</h2>
                 <p style={{ fontSize: "0.85rem", color: "#64748b" }}>
-                  اختيارك للمسار الوظيفي يضبط أوزان المهارات المعيارية ($w_k$) ومستويات الإتقان المطلوبة ($R_k$) في سوق العمل
+                  {ctx.tBi(
+                    "اختيارك للجامعة والتخصص والمسار يضبط المهارات والاختبارات والدورات والفرص المناسبة لتخصصك فقط",
+                    "Selecting your university, specialization, and track filters skills, exams, courses, and jobs strictly to your field"
+                  )}
                 </p>
               </div>
-              <span className="badge badge-navy">ربط معياري بتصنيف المهارات</span>
+              <span className="badge badge-navy">{ctx.tBi("ربط معياري بتصنيف المهارات", "Standard Competency Taxonomy")}</span>
             </div>
 
             <div className="form-grid" style={{ marginBottom: "1.1rem" }}>
               <div>
                 <label style={{ fontWeight: 700, fontSize: "0.88rem", display: "block", marginBottom: "0.3rem" }}>
-                  الجامعة / الكلية التقنية / معهد التدريب المهني السوداني
+                  {ctx.tBi("الجامعة / الكلية التقنية / معهد التدريب المهني السوداني", "Sudanese University / Technical College / Vocational Institute")}
                 </label>
                 <select
                   className="input-field"
+                  name="university"
+                  aria-label={ctx.tBi("الجامعة / المعهد", "University / Institute")}
                   value={ctx.selectedInstitution}
-                  onChange={(e) => ctx.setSelectedInstitution(e.target.value)}
+                  onChange={(e) => ctx.handleUniversityChange(e.target.value)}
                 >
-                  {ctx.institutionsList.map((inst) => (
-                    <option key={inst.id} value={inst.name}>
-                      {inst.name} ({inst.state} — {inst.type})
-                    </option>
-                  ))}
+                  {(getUniversitiesCatalog().length > 0 ? getUniversitiesCatalog() : ctx.institutionsList).map((inst) => {
+                    const val = inst.name_ar || inst.name;
+                    const labelText = ctx.lang === "en" ? inst.name_en || inst.name : inst.name_ar || inst.name;
+                    const stateText = ctx.lang === "en" ? inst.state_en || translateStringToEn(inst.state) : inst.state;
+                    return (
+                      <option key={inst.id || val} value={val}>
+                        {labelText} ({stateText})
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div>
                 <label style={{ fontWeight: 700, fontSize: "0.88rem", display: "block", marginBottom: "0.3rem" }}>
-                  الحالة الدراسية / المؤهل التعليمي الحالي
+                  {ctx.tBi("التخصص الأكاديمي أو المهني النشط (يُحدّث الاختبارات والمهارات فوراً)", "Active Academic / Vocational Specialization (Updates Skills & Exams Immediately)")}
+                </label>
+                <select
+                  className="input-field"
+                  name="specialization"
+                  aria-label={ctx.tBi("التخصص النشط", "Active Specialization")}
+                  value={ctx.userSpecialization}
+                  onChange={(e) => ctx.handleSpecializationChange(e.target.value)}
+                >
+                  {getSpecializationsCatalog().map((sp) => (
+                    <option key={sp.code} value={sp.code}>
+                      {sp.icon} {ctx.lang === "en" ? sp.name_en : sp.name_ar}
+                    </option>
+                  ))}
+                </select>
+                <div style={{ fontSize: "0.75rem", color: "#1F635D", fontWeight: 700, marginTop: "0.25rem" }}>
+                  {ctx.tBi(
+                    "تغيير التخصص يُحدّث المهارات، الاختبارات العملية، التزكية الآلية، الدورات، والوظائف المقترحة فوراً.",
+                    "Changing specialization immediately updates skills, practical assessments, automated attestation tests, courses & jobs."
+                  )}
+                </div>
+              </div>
+              <div>
+                <label style={{ fontWeight: 700, fontSize: "0.88rem", display: "block", marginBottom: "0.3rem" }}>
+                  {ctx.tBi("الحالة الدراسية / المؤهل التعليمي الحالي", "Academic Status / Educational Qualification")}
                 </label>
                 <select
                   className="input-field"
                   value={ctx.educationLevel}
                   onChange={(e) => ctx.setEducationLevel(e.target.value)}
                 >
-                  <option value="طالب جامعي / خريج حديث">طالب جامعي / خريج حديث</option>
-                  <option value="بكالوريوس هندسة / تقنية">بكالوريوس هندسة / تقنية</option>
-                  <option value="دبلوم تقني / معهد حرفي">دبلوم تقني / معهد حرفي</option>
-                  <option value="ثانوي فني / صناعي">ثانوي فني / صناعي</option>
-                  <option value="تلمذة حرفية ميدانية (بدون مؤهل رسمي)">تلمذة حرفية ميدانية (بدون مؤهل رسمي)</option>
-                  <option value="دراسات عليا">دراسات عليا</option>
+                  <option value="طالب جامعي / خريج حديث">{ctx.tBi("طالب جامعي / خريج حديث", "University Student / Fresh Graduate")}</option>
+                  <option value="بكالوريوس هندسة / تقنية">{ctx.tBi("بكالوريوس هندسة / تقنية", "B.Sc. Engineering / Technology")}</option>
+                  <option value="دبلوم تقني / معهد حرفي">{ctx.tBi("دبلوم تقني / معهد حرفي", "Technical Diploma / Vocational Institute")}</option>
+                  <option value="ثانوي فني / صناعي">{ctx.tBi("ثانوي فني / صناعي", "Technical / Industrial Secondary")}</option>
+                  <option value="تلمذة حرفية ميدانية (بدون مؤهل رسمي)">{ctx.tBi("تلمذة حرفية ميدانية (بدون مؤهل رسمي)", "Field Craft Apprenticeship (No Formal Degree)")}</option>
+                  <option value="دراسات عليا">{ctx.tBi("دراسات عليا", "Postgraduate Studies")}</option>
                 </select>
               </div>
               <div>
                 <label style={{ fontWeight: 700, fontSize: "0.88rem", display: "block", marginBottom: "0.3rem" }}>
-                  التخصص الأكاديمي أو المهني الدقيق (يرتبط تلقائياً بالمسار الوظيفي)
-                </label>
-                <select
-                  className="input-field"
-                  value={ctx.academicSpecialization}
-                  onChange={(e) => {
-                    const chosen = e.target.value;
-                    ctx.setAcademicSpecialization(chosen);
-                    const foundSpec = (ctx.ACADEMIC_SPECIALIZATIONS || []).find((sp) => sp.label === chosen);
-                    if (foundSpec && ctx.CAREER_TRACKS[foundSpec.trackKey]) {
-                      ctx.setTargetTrackKey(foundSpec.trackKey);
-                    }
-                  }}
-                >
-                  {(ctx.ACADEMIC_SPECIALIZATIONS || []).map((sp) => (
-                    <option key={sp.label} value={sp.label}>
-                      {sp.label}
-                    </option>
-                  ))}
-                  <option value="custom">تخصص آخر (إدخال حر للمجال والتخصص)...</option>
-                </select>
-                {ctx.academicSpecialization === "custom" && (
-                  <input
-                    className="input-field"
-                    style={{ marginTop: "0.4rem" }}
-                    value={ctx.customSpecialization}
-                    onChange={(e) => ctx.setCustomSpecialization(e.target.value)}
-                    placeholder="اكتب تخصصك الأكاديمي أو المهني الدقيق..."
-                  />
-                )}
-              </div>
-              <div>
-                <label style={{ fontWeight: 700, fontSize: "0.88rem", display: "block", marginBottom: "0.3rem" }}>
-                  سنوات الخبرة العملية / الميدانية
+                  {ctx.tBi("سنوات الخبرة العملية / الميدانية", "Years of Practical / Field Experience")}
                 </label>
                 <select
                   className="input-field"
                   value={ctx.yearsExperience}
                   onChange={(e) => ctx.setYearsExperience(Number(e.target.value))}
                 >
-                  <option value={0}>0 — خريج حديث (مؤهل لمسار التدريب على رأس العمل «مهارة»)</option>
-                  <option value={1}>1 سنة خبرة</option>
-                  <option value={2}>2 سنتان خبرة</option>
-                  <option value={3}>3 سنوات خبرة</option>
-                  <option value={5}>5 سنوات فأكثر (ممارس متمرس)</option>
+                  <option value={0}>{ctx.tBi("0 — خريج حديث (مؤهل لمسار التدريب على رأس العمل «مهارة»)", "0 — Fresh Graduate (Eligible for Mahara On-the-Job Track)")}</option>
+                  <option value={1}>{ctx.tBi("1 سنة خبرة", "1 Year Experience")}</option>
+                  <option value={2}>{ctx.tBi("2 سنتان خبرة", "2 Years Experience")}</option>
+                  <option value={3}>{ctx.tBi("3 سنوات خبرة", "3 Years Experience")}</option>
+                  <option value={5}>{ctx.tBi("5 سنوات فأكثر (ممارس متمرس)", "5+ Years (Experienced Practitioner)")}</option>
                 </select>
               </div>
             </div>
 
-            {/* بطاقات اختيار الاهتمام والمسار الوظيفي الشامل لجميع التخصصات */}
+            {/* بطاقات اختيار الاهتمام والمسار الوظيفي المخصصة للتخصص النشط */}
             <label style={{ fontWeight: 800, fontSize: "0.9rem", display: "block", marginBottom: "0.55rem", color: "#0c2340" }}>
-              المسارات المهنية الشاملة المرتبطة بتخصصك ودراستك (تشمل جميع المجالات الهندسية والبرمجية والطبية والزراعية والإدارية والحرفية):
+              {ctx.tBi(
+                `المسارات الوظيفية المتخصصة في مجال «${ctx.activeDomainSpecMeta.name_ar}»:`,
+                `Career Tracks Tailored to "${ctx.activeDomainSpecMeta.name_en}":`
+              )}
             </label>
             <div className="form-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(235px, 1fr))" }}>
               {Object.values(ctx.CAREER_TRACKS).map((tr) => {
                 const isSelected = ctx.targetTrackKey === tr.key;
+                const trTitle = ctx.lang === "en" ? (tr.title_en || translateStringToEn(tr.title)) : tr.title;
+                const trOrg = ctx.lang === "en" ? (tr.org_en || translateStringToEn(tr.org)) : tr.org;
+                const trSector = ctx.lang === "en" ? (tr.sector_en || translateStringToEn(tr.sector)) : tr.sector;
                 return (
                   <div
                     key={tr.key}
@@ -7164,14 +8682,14 @@ function renderActiveScreen(ctx) {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.3rem" }}>
                       <span className={`badge ${isSelected ? "badge-navy" : "badge-green"}`}>
-                        {isSelected ? "✓ مسارك المختار" : tr.sector}
+                        {isSelected ? ctx.tBi("✓ مسارك المختار", "✓ Selected Track") : trSector}
                       </span>
                       <span style={{ fontSize: "0.74rem", color: "#057642", fontWeight: 700 }}>
-                        وظيفة + مسار مهارة
+                        {ctx.tBi("وظيفة + مسار مهارة", "Job + Mahara Track")}
                       </span>
                     </div>
-                    <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "#0f172a" }}>{tr.title}</div>
-                    <div style={{ fontSize: "0.8rem", color: "#475569", marginTop: "0.2rem" }}>{tr.org}</div>
+                    <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "#0f172a" }}>{trTitle}</div>
+                    <div style={{ fontSize: "0.8rem", color: "#475569", marginTop: "0.2rem" }}>{trOrg}</div>
                   </div>
                 );
               })}
@@ -7338,7 +8856,12 @@ function renderActiveScreen(ctx) {
                       <button
                         type="button"
                         style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontWeight: 800 }}
-                        onClick={() => ctx.setUserExperiences(ctx.userExperiences.filter((i) => i.id !== ex.id))}
+                        onClick={() =>
+                          ctx.requestDelete({
+                            itemName: `${ex.role} — ${ex.org}`,
+                            onConfirm: () => ctx.setUserExperiences(ctx.userExperiences.filter((i) => i.id !== ex.id)),
+                          })
+                        }
                       >
                         ✕
                       </button>
@@ -7395,7 +8918,12 @@ function renderActiveScreen(ctx) {
                       <button
                         type="button"
                         style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontWeight: 800 }}
-                        onClick={() => ctx.setUserCoursesAndCerts(ctx.userCoursesAndCerts.filter((i) => i.id !== uc.id))}
+                        onClick={() =>
+                          ctx.requestDelete({
+                            itemName: `${uc.title} — ${uc.issuer}`,
+                            onConfirm: () => ctx.setUserCoursesAndCerts(ctx.userCoursesAndCerts.filter((i) => i.id !== uc.id)),
+                          })
+                        }
                       >
                         ✕
                       </button>
@@ -7505,18 +9033,25 @@ function renderActiveScreen(ctx) {
           )}
 
           {/* القسم الثاني: بطاقات المهارات التفاعلية والتزكية الآلية */}
-          {ctx.j2Tab === "skills" && (
+          {ctx.j2Tab === "skills" && (() => {
+            const trackTitleDisplay = ctx.lang === "en"
+              ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title))
+              : ctx.activeTrack.title;
+            return (
           <div>
           <div className="card">
             <div className="card-header">
               <div>
-                <h2>2) مصفوفة مهاراتك الحالية مقابل المهارات المطلوبة والتزكية الآلية</h2>
+                <h2>{ctx.tBi("2) مصفوفة مهاراتك الحالية مقابل المهارات المطلوبة والتزكية الآلية", "2) Current Skills Matrix, Required Standards & Auto-Attestation")}</h2>
                 <p style={{ fontSize: "0.85rem", color: "#64748b" }}>
-                  حدد مستواك في كل مهارة من مهارات «{ctx.activeTrack.title}»، ثم وثّقها فوراً عبر «اختبار التزكية الآلي» أو «تزكية مرشد» لرفع درجة الثقة المعايرة
+                  {ctx.tBi(
+                    `حدد مستواك في كل مهارة من مهارات «${trackTitleDisplay}»، ثم وثّقها فوراً عبر «اختبار التزكية الآلي» أو «تزكية مرشد» لرفع درجة الثقة المعايرة`,
+                    `Rate your level in each skill for "${trackTitleDisplay}", then verify it via Automated Attestation Exam or Mentor Attestation to boost match confidence.`
+                  )}
                 </p>
               </div>
               <span className="badge badge-green">
-                المطابقة الحالية: {Math.round(ctx.rawMatchScore * 100)}% • الثقة: {ctx.calibratedConfidence}
+                {ctx.tBi("المطابقة الحالية:", "Current Match:")} {Math.round(ctx.rawMatchScore * 100)}% • {ctx.tBi("الثقة:", "Confidence:")} {ctx.calibratedConfidence}
               </span>
             </div>
 
@@ -7525,24 +9060,29 @@ function renderActiveScreen(ctx) {
                 const existing = ctx.skills.find((s) => s.name_ar === reqSk.name_ar);
                 const curLvl = existing ? existing.level : 0;
                 const isVerified = existing && existing.source !== "self";
+                const reqSkTitle = ctx.lang === "en" ? (reqSk.name_en || translateStringToEn(reqSk.name_ar)) : reqSk.name_ar;
+                const reqSkCat = ctx.lang === "en" ? (reqSk.category_en || translateStringToEn(reqSk.category)) : reqSk.category;
+                const verStatusLabel = existing
+                  ? (ctx.lang === "en" ? translateStringToEn(existing.verification_status) : existing.verification_status)
+                  : "";
                 return (
                   <div key={reqSk.name_ar} className="skill-pro-card">
                     <div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
                         <div>
-                          <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "#0f172a" }}>{reqSk.name_ar}</h3>
+                          <h3 style={{ fontSize: "1rem", fontWeight: 800, color: "#0f172a" }}>{reqSkTitle}</h3>
                           <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 600 }}>
-                            {reqSk.category} • الوزن في الوظيفة: {(reqSk.weight * 100).toFixed(0)}%
+                            {reqSkCat} • {ctx.tBi("الوزن في الوظيفة:", "Role Weight:")} {(reqSk.weight * 100).toFixed(0)}%
                           </span>
                         </div>
-                        {reqSk.is_mandatory && <span className="badge badge-amber">أساسية</span>}
+                        {reqSk.is_mandatory && <span className="badge badge-amber">{ctx.tBi("أساسية", "Core")}</span>}
                       </div>
 
                       {/* شريط المستويات الخمسة البصري */}
                       <div style={{ marginTop: "0.75rem" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem", fontWeight: 700 }}>
-                          <span>مستواك الحالي: {curLvl} / 5</span>
-                          <span style={{ color: "#0a66c2" }}>المستوى المستهدف للوظيفة: {reqSk.req_level} / 5</span>
+                          <span>{ctx.tBi("مستواك الحالي:", "Your Current Level:")} {curLvl} / 5</span>
+                          <span style={{ color: "#0a66c2" }}>{ctx.tBi("المستوى المستهدف للوظيفة:", "Target Level:")} {reqSk.req_level} / 5</span>
                         </div>
                         <div className="skill-level-dots">
                           {[1, 2, 3, 4, 5].map((lvl) => {
@@ -7559,7 +9099,7 @@ function renderActiveScreen(ctx) {
 
                       <div style={{ marginTop: "0.75rem" }}>
                         <label style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569", display: "block", marginBottom: "0.25rem" }}>
-                          تحديد مستواك الحالي في هذه المهارة:
+                          {ctx.tBi("تحديد مستواك الحالي في هذه المهارة:", "Select your current proficiency level:")}
                         </label>
                         <select
                           className="input-field"
@@ -7582,7 +9122,9 @@ function renderActiveScreen(ctx) {
                                 {
                                   id: `sk-${Date.now()}-${Math.random()}`,
                                   name_ar: reqSk.name_ar,
+                                  name_en: reqSk.name_en || translateStringToEn(reqSk.name_ar),
                                   category: reqSk.category,
+                                  category_en: reqSk.category_en || translateStringToEn(reqSk.category),
                                   level: val,
                                   years: ctx.yearsExperience || 1,
                                   source: "self",
@@ -7593,12 +9135,12 @@ function renderActiveScreen(ctx) {
                             }
                           }}
                         >
-                          <option value={0}>0 — لا أمتلكها بعد (أطمح لتعلمها والتدرب عليها)</option>
-                          <option value={1}>1 — مبتدئ (معرفة نظرية أولية)</option>
-                          <option value={2}>2 — أساسي (ممارسة بإشراف)</option>
-                          <option value={3}>3 — متوسط (ممارسة مستقلة)</option>
-                          <option value={4}>4 — متقدم (إتقان وتشخيص أعطال)</option>
-                          <option value={5}>5 — خبير (قيادة وتدريب الآخرين)</option>
+                          <option value={0}>{ctx.tBi("0 — لا أمتلكها بعد (أطمح لتعلمها والتدرب عليها)", "0 — Not Listed Yet (Aspirational to Learn)")}</option>
+                          <option value={1}>{ctx.tBi("1 — مبتدئ (معرفة نظرية أولية)", "1 — Beginner (Foundational Knowledge)")}</option>
+                          <option value={2}>{ctx.tBi("2 — أساسي (ممارسة بإشراف)", "2 — Basic (Supervised Practice)")}</option>
+                          <option value={3}>{ctx.tBi("3 — متوسط (ممارسة مستقلة)", "3 — Intermediate (Independent Practice)")}</option>
+                          <option value={4}>{ctx.tBi("4 — متقدم (إتقان وتشخيص أعطال)", "4 — Advanced (Mastery & Diagnostics)")}</option>
+                          <option value={5}>{ctx.tBi("5 — خبير (قيادة وتدريب الآخرين)", "5 — Expert (Lead & Mentor Others)")}</option>
                         </select>
                       </div>
                     </div>
@@ -7606,13 +9148,13 @@ function renderActiveScreen(ctx) {
                     {/* شارة التوثيق وأزرار التزكية الآلية والمجتمعية */}
                     <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "0.7rem" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.55rem" }}>
-                        <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>حالة التزكية:</span>
+                        <span style={{ fontSize: "0.78rem", color: "#64748b", fontWeight: 700 }}>{ctx.tBi("حالة التزكية:", "Verification:")}</span>
                         {existing ? (
                           <span className={`badge ${isVerified ? "badge-green" : "badge-amber"}`}>
-                            {existing.verification_status}
+                            {verStatusLabel}
                           </span>
                         ) : (
-                          <span className="badge badge-red">مهارة طموحة — توجّه للتدريب</span>
+                          <span className="badge badge-red">{ctx.tBi("مهارة طموحة — توجّه للتدريب", "Aspirational — Training Recommended")}</span>
                         )}
                       </div>
 
@@ -7625,7 +9167,7 @@ function renderActiveScreen(ctx) {
                             setActiveScreen("J4");
                           }}
                         >
-                          ⚡ اختبار التزكية الآلي
+                          {ctx.tBi("⚡ اختبار التزكية الآلي", "⚡ Auto-Attestation Exam")}
                         </button>
                         {existing && (
                           <button
@@ -7641,19 +9183,30 @@ function renderActiveScreen(ctx) {
                               );
                             }}
                           >
-                            🤝 طلب تزكية مرشد
+                            {ctx.tBi("🤝 طلب تزكية مرشد", "🤝 Request Mentor Attestation")}
                           </button>
                         )}
                         {existing && (
                           <button
                             className="btn btn-outline"
                             style={{ minHeight: "34px", padding: "0.3rem 0.5rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                            title="حذف هذه المهارة من ملفي"
-                            onClick={() => {
-                              ctx.setSkills(ctx.skills.filter((s) => s.name_ar !== reqSk.name_ar));
-                              ctx.setSyncMessage(`🗑️ تم حذف مهارة «${reqSk.name_ar}» من ملفك.`);
-                              setTimeout(() => ctx.setSyncMessage(""), 4000);
-                            }}
+                            title={ctx.tBi("حذف هذه المهارة من ملفي", "Delete this skill from my profile")}
+                            onClick={() =>
+                              ctx.requestDelete({
+                                title: ctx.tBi("تأكيد حذف المهارة", "Confirm Skill Deletion"),
+                                itemName: reqSkTitle,
+                                onConfirm: () => {
+                                  ctx.setSkills(ctx.skills.filter((s) => s.name_ar !== reqSk.name_ar));
+                                  ctx.setSyncMessage(
+                                    ctx.tBi(
+                                      `🗑️ تم حذف مهارة «${reqSk.name_ar}» من ملفك.`,
+                                      `🗑️ Deleted skill "${reqSkTitle}" from your profile.`
+                                    )
+                                  );
+                                  setTimeout(() => ctx.setSyncMessage(""), 4000);
+                                },
+                              })
+                            }
                           >
                             🗑️
                           </button>
@@ -7671,13 +9224,16 @@ function renderActiveScreen(ctx) {
                 onClick={() => {
                   ctx.setIsNewUserOnboarding(false);
                   ctx.setSyncMessage(
-                    `✓ تم حفظ ملفك المهاري وتفعيل محرك المطابقة! الفجوة المحسوبة لوظيفة «${ctx.activeTrack.title}» هي ${ctx.totalDynamicGapPct}% ودرجة الثقة ${ctx.calibratedConfidence}.`
+                    ctx.tBi(
+                      `✓ تم حفظ ملفك المهاري وتفعيل محرك المطابقة! الفجوة المحسوبة لوظيفة «${ctx.activeTrack.title}» هي ${ctx.totalDynamicGapPct}% ودرجة الثقة ${ctx.calibratedConfidence}.`,
+                      `✓ Skills profile saved & match engine updated! Gap for "${trackTitleDisplay}" is ${ctx.totalDynamicGapPct}% (Confidence: ${ctx.calibratedConfidence}).`
+                    )
                   );
                   setTimeout(() => ctx.setSyncMessage(""), 6000);
                   setActiveScreen("J1");
                 }}
               >
-                ✓ حفظ البيانات وتفعيل لوحة التحكم الذكية
+                {ctx.tBi("✓ حفظ البيانات وتفعيل لوحة التحكم الذكية", "✓ Save Profile & Activate Smart Dashboard")}
               </button>
               <button
                 className="btn btn-amber"
@@ -7686,7 +9242,7 @@ function renderActiveScreen(ctx) {
                   setActiveScreen("J6");
                 }}
               >
-                📊 عرض تقرير الفجوة المهارية التفصيلي
+                {ctx.tBi("📊 عرض تقرير الفجوة المهارية التفصيلي", "📊 View Detailed Skill Gap Report")}
               </button>
               <button
                 className="btn btn-outline"
@@ -7695,7 +9251,7 @@ function renderActiveScreen(ctx) {
                   setActiveScreen("J8");
                 }}
               >
-                💼 عرض الوظائف المطابقة والتفسير الذكي
+                {ctx.tBi("💼 عرض الوظائف المطابقة والتفسير الذكي", "💼 View Matched Jobs & Explainability")}
               </button>
             </div>
           </div>
@@ -7703,91 +9259,123 @@ function renderActiveScreen(ctx) {
           {/* القسم الثالث: إضافة مهارات إضافية حرة وإدارة جميع المهارات المسجلة مع الحذف */}
           <div className="card">
             <div className="card-header">
-              <h3>+ إضافة مهارة إضافية وإدارة محفظة مهاراتي المسجلة ({ctx.skills.length})</h3>
-              <span className="badge badge-navy">تخزين تفاعلي (إضافة + حذف)</span>
+              <h3>{ctx.tBi(`+ إضافة مهارة إضافية وإدارة محفظة مهاراتي المسجلة (${ctx.skills.length})`, `+ Add Skill & Manage Registered Portfolio (${ctx.skills.length})`)}</h3>
+              <span className="badge badge-navy">{ctx.tBi("تخزين تفاعلي (إضافة + حذف)", "Interactive Store (Add + Delete)")}</span>
             </div>
             <div className="form-grid">
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>اسم المهارة (أو اختر من الدليل الوطني)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("اسم المهارة (أو اختر من مهارات تخصصك)", "Skill Name (or choose from your specialization catalog)")}
+                </label>
                 <input
                   className="input-field"
                   list="national-skills-datalist"
                   value={ctx.newSkillName}
                   onChange={(e) => ctx.setNewSkillName(e.target.value)}
-                  placeholder="مثال: لحام الأرجون / صيانة المولدات / بايثون"
+                  placeholder={ctx.tBi("اختر أو اكتب مهارة متخصصة...", "Choose or type a domain skill...")}
                 />
                 <datalist id="national-skills-datalist">
-                  {ctx.catalogSkillsList.map((cs) => (
-                    <option key={cs.id} value={cs.name_ar} />
+                  {(ctx.activeDomainSpecMeta.skills || []).map((cs) => (
+                    <option key={cs.code || cs.name_ar} value={ctx.lang === "en" ? cs.name_en : cs.name_ar} />
                   ))}
                 </datalist>
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>التصنيف القطاعي</label>
-                <select
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("التصنيف القطاعي", "Sector Category")}</label>
+                <input
                   className="input-field"
-                  value={ctx.newSkillCategory}
-                  onChange={(e) => ctx.setNewSkillCategory(e.target.value)}
-                >
-                  <option value="الكهرباء والمياه">الكهرباء والمياه</option>
-                  <option value="المهارات الرقمية">المهارات الرقمية</option>
-                  <option value="البناء والتشييد">البناء والتشييد</option>
-                  <option value="الصحة والسلامة">الصحة والسلامة</option>
-                  <option value="الزراعة وسلاسل الإمداد">الزراعة وسلاسل الإمداد</option>
-                </select>
+                  value={ctx.lang === "en" ? ctx.activeDomainSpecMeta.sector_en : ctx.activeDomainSpecMeta.sector_ar}
+                  readOnly
+                />
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>مستوى الإتقان الحالي (1 إلى 5)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("مستوى الإتقان الحالي (1 إلى 5)", "Current Proficiency Level (1 to 5)")}</label>
                 <select
                   className="input-field"
                   value={ctx.newSkillLevel}
                   onChange={(e) => ctx.setNewSkillLevel(Number(e.target.value))}
                 >
-                  <option value={1}>1 — مبتدئ</option>
-                  <option value={2}>2 — أساسي</option>
-                  <option value={3}>3 — متوسط</option>
-                  <option value={4}>4 — متقدم</option>
-                  <option value={5}>5 — خبير</option>
+                  <option value={1}>{ctx.tBi("1 — مبتدئ", "1 — Beginner")}</option>
+                  <option value={2}>{ctx.tBi("2 — أساسي", "2 — Basic")}</option>
+                  <option value={3}>{ctx.tBi("3 — متوسط", "3 — Intermediate")}</option>
+                  <option value={4}>{ctx.tBi("4 — متقدم", "4 — Advanced")}</option>
+                  <option value={5}>{ctx.tBi("5 — خبير", "5 — Expert")}</option>
                 </select>
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>طبيعة اكتساب المهارة</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>{ctx.tBi("طبيعة اكتساب المهارة", "Skill Acquisition Type")}</label>
                 <select
                   className="input-field"
                   value={ctx.newSkillInformal ? "informal" : "formal"}
                   onChange={(e) => ctx.setNewSkillInformal(e.target.value === "informal")}
                 >
-                  <option value="informal">ممارسة حرفية ميدانية غير رسمية</option>
-                  <option value="formal">دراسة أكاديمية / شهادة رسمية</option>
+                  <option value="informal">{ctx.tBi("ممارسة حرفية ميدانية غير رسمية", "Informal / Field Craft Practice")}</option>
+                  <option value="formal">{ctx.tBi("دراسة أكاديمية / شهادة رسمية", "Formal / Academic Study")}</option>
                 </select>
               </div>
             </div>
+
+            {Array.isArray(ctx.activeDomainSpecMeta.skills) && ctx.activeDomainSpecMeta.skills.length > 0 && (
+              <div style={{ marginBottom: "0.85rem" }}>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#475569", marginBottom: "0.35rem" }}>
+                  {ctx.tBi("مهارات مقترحة لتخصصك:", "Starter Skill Suggestions for Your Specialization:")}
+                </div>
+                <div className="nsis-pills-row">
+                  {ctx.activeDomainSpecMeta.skills.map((skItem) => (
+                    <button
+                      key={skItem.code}
+                      type="button"
+                      className="nsis-domain-pill"
+                      style={{ cursor: "pointer" }}
+                      onClick={() => ctx.setNewSkillName(ctx.lang === "en" ? skItem.name_en : skItem.name_ar)}
+                    >
+                      + {ctx.lang === "en" ? skItem.name_en : skItem.name_ar}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <button
               className="btn btn-primary"
               style={{ marginBottom: "1rem" }}
               onClick={() => {
                 const nameClean = ctx.newSkillName.trim();
                 if (!nameClean) {
-                  alert("الرجاء كتابة اسم المهارة أولاً.");
+                  ctx.setSyncMessage(ctx.tBi("⚠ الرجاء كتابة اسم المهارة أولاً.", "⚠ Please enter a skill name first."));
+                  setTimeout(() => ctx.setSyncMessage(""), 4000);
                   return;
                 }
+                const matchedMeta = (ctx.activeDomainSpecMeta.skills || []).find(
+                  (m) => m.name_ar === nameClean || m.name_en === nameClean
+                );
+                const canonicalAr = matchedMeta ? matchedMeta.name_ar : nameClean;
+                const canonicalEn = matchedMeta ? matchedMeta.name_en : translateStringToEn(nameClean);
                 const added = {
                   id: `sk-${Date.now()}`,
-                  name_ar: nameClean,
-                  category: ctx.newSkillCategory,
+                  specialization: ctx.userSpecialization,
+                  name_ar: canonicalAr,
+                  name_en: canonicalEn,
+                  category: ctx.activeDomainSpecMeta.sector_ar || ctx.newSkillCategory,
+                  category_en: ctx.activeDomainSpecMeta.sector_en || "Specialization",
                   level: ctx.newSkillLevel,
                   years: ctx.newSkillYears,
                   source: "self",
                   verification_status: "إقرار ذاتي (بانتظار التوثيق)",
                   is_informal: ctx.newSkillInformal,
                 };
-                ctx.setSkills([added, ...ctx.skills.filter((s) => s.name_ar !== nameClean)]);
+                ctx.setSkills([added, ...ctx.skills.filter((s) => s.name_ar !== canonicalAr)]);
                 ctx.setNewSkillName("");
-                ctx.setSyncMessage(`✓ تمت إضافة مهارة «${nameClean}» إلى ملفك المهني وحفظها فعلياً.`);
+                ctx.setSyncMessage(
+                  ctx.tBi(
+                    `✓ تمت إضافة مهارة «${canonicalAr}» إلى ملفك المهني وحفظها فعلياً.`,
+                    `✓ Added "${canonicalEn}" to your profile and saved.`
+                  )
+                );
                 setTimeout(() => ctx.setSyncMessage(""), 4000);
               }}
             >
-              + إدراج المهارة في ملفي الشخصي
+              {ctx.tBi("+ إدراج المهارة في ملفي الشخصي", "+ Add Skill to My Profile")}
             </button>
 
             {ctx.skills.length > 0 && (
@@ -7795,22 +9383,25 @@ function renderActiveScreen(ctx) {
                 <table>
                   <thead>
                     <tr>
-                      <th>المهارة المسجلة في ملفك</th>
-                      <th>القطاع</th>
-                      <th>المستوى</th>
-                      <th>حالة التوثيق</th>
-                      <th>إجراء</th>
+                      <th>{ctx.tBi("المهارة المسجلة في ملفك", "Registered Skill")}</th>
+                      <th>{ctx.tBi("القطاع", "Sector")}</th>
+                      <th>{ctx.tBi("المستوى", "Level")}</th>
+                      <th>{ctx.tBi("حالة التوثيق", "Verification Status")}</th>
+                      <th>{ctx.tBi("إجراء", "Action")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {ctx.skills.map((sk) => (
+                    {ctx.skills.map((sk) => {
+                      const skTitle = ctx.lang === "en" ? (sk.name_en || translateStringToEn(sk.name_ar)) : sk.name_ar;
+                      const skCat = ctx.lang === "en" ? (sk.category_en || translateStringToEn(sk.category)) : sk.category;
+                      return (
                       <tr key={sk.name_ar}>
-                        <td><strong>{sk.name_ar}</strong></td>
-                        <td>{sk.category}</td>
+                        <td><strong>{skTitle}</strong></td>
+                        <td>{skCat}</td>
                         <td>{sk.level} / 5</td>
                         <td>
                           <span className={`badge ${sk.source !== "self" ? "badge-green" : "badge-amber"}`}>
-                            {sk.verification_status}
+                            {ctx.lang === "en" ? translateStringToEn(sk.verification_status) : sk.verification_status}
                           </span>
                         </td>
                         <td style={{ display: "flex", gap: "0.4rem" }}>
@@ -7822,89 +9413,250 @@ function renderActiveScreen(ctx) {
                               setActiveScreen("J4");
                             }}
                           >
-                            ⚡ توثيق باختبار
+                            {ctx.tBi("⚡ توثيق باختبار", "⚡ Verify via Exam")}
                           </button>
                           <button
                             className="btn btn-outline"
                             style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                            onClick={() => {
-                              ctx.setSkills(ctx.skills.filter((s) => s.name_ar !== sk.name_ar));
-                              ctx.setSyncMessage(`🗑️ تم حذف مهارة «${sk.name_ar}» من ملفك.`);
-                              setTimeout(() => ctx.setSyncMessage(""), 4000);
-                            }}
+                            onClick={() =>
+                              ctx.requestDelete({
+                                title: ctx.tBi("تأكيد حذف المهارة", "Confirm Skill Deletion"),
+                                itemName: skTitle,
+                                onConfirm: () => {
+                                  ctx.setSkills(ctx.skills.filter((s) => s.name_ar !== sk.name_ar));
+                                  ctx.setSyncMessage(
+                                    ctx.tBi(
+                                      `🗑️ تم حذف مهارة «${sk.name_ar}» من ملفك.`,
+                                      `🗑️ Deleted skill "${skTitle}" from your profile.`
+                                    )
+                                  );
+                                  setTimeout(() => ctx.setSyncMessage(""), 4000);
+                                },
+                              })
+                            }
                           >
-                            حذف 🗑️
+                            {ctx.tBi("حذف 🗑️", "Delete 🗑️")}
                           </button>
                         </td>
                       </tr>
-                    ))}
+                    );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
           </div>
           </div>
-          )}
+          );
+          })()}
         </div>
       );
 
     // -----------------------------------------------------------------------
-    // مركز اختبارات التقييم العملي للمهارات — مستطيلات أفقية واضحة (J3)
+    // مركز اختبارات التقييم العملي والتزكية الآلية — معزول 100% حسب التخصص (J3)
     // -----------------------------------------------------------------------
-    case "J3":
+    case "J3": {
+      const bank = ctx.activeDomainBank || {};
+      const practicalExam = bank.practical;
+      const attestationExam = bank.attestation;
+      const apiPractical = (ctx.apiAssessments || []).find((a) => !a.is_attestation && a.specialization === ctx.userSpecialization);
+      const apiAttestation = (ctx.apiAssessments || []).find((a) => a.is_attestation && a.specialization === ctx.userSpecialization);
+      const mergedPractical = practicalExam
+        ? { ...practicalExam, api_id: apiPractical ? apiPractical.id : null }
+        : null;
+      const mergedAttestation = attestationExam
+        ? { ...attestationExam, api_id: apiAttestation ? apiAttestation.id : null }
+        : null;
+      const specLabel = ctx.lang === "en" ? ctx.activeDomainSpecMeta.name_en : ctx.activeDomainSpecMeta.name_ar;
+      const uniLabel =
+        typeof window !== "undefined" && typeof window.nsisUniversityLabel === "function"
+          ? window.nsisUniversityLabel(ctx.selectedInstitution, ctx.lang)
+          : ctx.selectedInstitution;
+
       return (
         <div>
           <div className="saas-page-header">
             <div>
               <span className="badge badge-green" style={{ marginBottom: "0.25rem" }}>
-                التقييم العملي الموثّق
+                {ctx.tBi("مركز التقييم العملي الموثّق", "Verified Practical Assessment Center")}
               </span>
-              <h2>اختبارات قياس وتوثيق المهارات — {ctx.currentUser.full_name}</h2>
-              <p>اختر المهارة المطلوب توثيقها لفتح شاشة المتطلبات ثم بدء الاختبار بكل هدوء.</p>
+              <h2>
+                {ctx.tBi("اختبارات قياس وتوثيق المهارات", "Practical Competency & Attestation Exams")} — {ctx.currentUser.full_name}
+              </h2>
+              <p>
+                {ctx.tBi(
+                  "تظهر اختبارات وتقييمات تخصصك المحدد فقط ببيئة هادئة ومعايير موضوعية.",
+                  "Displays strictly assessments tailored to your selected specialization in a calm, distraction-free environment."
+                )}
+              </p>
             </div>
             <button type="button" className="btn btn-outline" onClick={() => setActiveScreen("J1")}>
-              العودة للوحة الرئيسية
+              {ctx.tBi("العودة للوحة الرئيسية", "Back to Dashboard")}
             </button>
           </div>
 
-          <div className="exam-horizontal-list">
-            {ctx.activeTrack.required.map((reqSk, idx) => {
-              const userSk = ctx.skills.find((s) => s.name_ar === reqSk.name_ar);
-              const isVerified = userSk && userSk.source === "assessed";
-              return (
-                <div key={reqSk.name_ar} className="exam-horizontal-row">
+          <div className="nsis-domain-banner">
+            <div className="nsis-pills-row">
+              <span className="nsis-uni-pill">🏛️ {uniLabel}</span>
+              <span className="nsis-domain-pill">{ctx.activeDomainSpecMeta.icon || "🎯"} {specLabel}</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ minHeight: "34px", padding: "0.25rem 0.75rem", fontSize: "0.78rem" }}
+              onClick={() => {
+                ctx.setJ2Tab("academic");
+                setActiveScreen("J2");
+              }}
+            >
+              {ctx.tBi("تغيير التخصص أو الجامعة", "Change Specialization / University")}
+            </button>
+          </div>
+
+          {mergedPractical && (
+            <div style={{ marginBottom: "1.4rem" }}>
+              <h3 style={{ marginBottom: "0.65rem", color: "#0f172a", fontSize: "1.05rem" }}>
+                ⚡ {ctx.tBi("التقييم العملي الشامل للتخصص", "Comprehensive Practical Competency Exam")} ({specLabel})
+              </h3>
+              <div className="exam-horizontal-list">
+                <div className="exam-horizontal-row">
                   <div className="exam-row-main">
                     <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.35rem" }}>
-                      <span className="badge badge-navy">
-                        {idx === 0 ? "محاكاة عملية" : idx === 1 ? "سيناريو تطبيقي" : "حالة معيارية"}
+                      <span className="badge badge-navy">{ctx.tBi("تقييم عملي تطبيقي", "Practical Competency")}</span>
+                      <span className="badge badge-green">
+                        {(mergedPractical.questions || []).length} {ctx.tBi("أسئلة متخصصة", "Domain Questions")}
                       </span>
-                      {isVerified ? (
-                        <span className="badge badge-green">✓ مجتاز وموثّق (المستوى {userSk.level}/5)</span>
-                      ) : (
-                        <span className="badge badge-gold">بانتظار التوثيق</span>
-                      )}
                     </div>
                     <h3 style={{ margin: "0 0 0.25rem", fontSize: "1.08rem", color: "#223340" }}>
-                      اختبار توثيق مهارة: {reqSk.name_ar}
+                      {ctx.lang === "en" ? mergedPractical.title_en : mergedPractical.title_ar}
                     </h3>
                     <p style={{ margin: 0, fontSize: "0.86rem", color: "#526370", lineHeight: 1.55 }}>
-                      يقيس قدرتك التطبيقية في «{reqSk.name_ar}» وفق معايير السلامة والجودة لمسار «{ctx.activeTrack.title}».
+                      {ctx.lang === "en" ? mergedPractical.description_en : mergedPractical.description_ar}
                     </p>
                   </div>
-
                   <div className="exam-row-actions">
                     <span style={{ fontSize: "0.82rem", color: "#5B6B78", fontWeight: 700 }}>
-                      ⏱ 5 دقائق • اجتياز 65%
+                      ⏱ {mergedPractical.duration_min || 10} {ctx.tBi("دقائق", "min")} • {ctx.tBi("اجتياز", "Pass")} {mergedPractical.pass_mark || 60}%
                     </span>
                     <button
                       type="button"
                       className="btn btn-primary"
                       onClick={() => {
-                        ctx.setActiveAssessmentSkillName(reqSk.name_ar);
+                        ctx.setActiveAssessmentObj(mergedPractical);
+                        ctx.setActiveAssessmentSkillName(
+                          (ctx.activeDomainSpecMeta.skills[0] && ctx.activeDomainSpecMeta.skills[0].name_ar) || specLabel
+                        );
                         setActiveScreen("J4");
                       }}
                     >
-                      {isVerified ? "إعادة الاختبار ←" : "فتح التقييم ←"}
+                      {ctx.tBi("فتح التقييم العملي ←", "Open Practical Exam →")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {mergedAttestation && (
+            <div style={{ marginBottom: "1.4rem" }}>
+              <h3 style={{ marginBottom: "0.65rem", color: "#0f172a", fontSize: "1.05rem" }}>
+                🏅 {ctx.tBi("مركز التزكية الآلية للمهارات التخصصية", "Automated Domain Skill Attestation Center")}
+              </h3>
+              <div className="nsis-attestation-list">
+                <div className="nsis-attestation-card">
+                  <div className="nsis-attestation-main">
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.35rem" }}>
+                      <span className="badge badge-amber">
+                        {ctx.lang === "en" ? mergedAttestation.badge_en : mergedAttestation.badge_ar}
+                      </span>
+                      <span className="badge badge-navy">
+                        {(mergedAttestation.questions || []).length} {ctx.tBi("أسئلة", "Questions")}
+                      </span>
+                    </div>
+                    <h3 style={{ margin: "0 0 0.25rem", fontSize: "1.08rem", color: "#223340" }}>
+                      {ctx.lang === "en" ? mergedAttestation.title_en : mergedAttestation.title_ar}
+                    </h3>
+                    <p style={{ margin: 0, fontSize: "0.86rem", color: "#526370", lineHeight: 1.55 }}>
+                      {ctx.lang === "en" ? mergedAttestation.description_en : mergedAttestation.description_ar}
+                    </p>
+                  </div>
+                  <div className="nsis-attestation-actions">
+                    <span style={{ fontSize: "0.82rem", color: "#5B6B78", fontWeight: 700 }}>
+                      ⏱ {mergedAttestation.duration_min || 8} {ctx.tBi("دقائق", "min")} • {ctx.tBi("اجتياز", "Pass")} {mergedAttestation.pass_mark || 60}%
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-amber"
+                      onClick={() => {
+                        ctx.setActiveAssessmentObj(mergedAttestation);
+                        ctx.setActiveAssessmentSkillName(
+                          (ctx.activeDomainSpecMeta.skills[1] && ctx.activeDomainSpecMeta.skills[1].name_ar) ||
+                            (ctx.activeDomainSpecMeta.skills[0] && ctx.activeDomainSpecMeta.skills[0].name_ar) ||
+                            specLabel
+                        );
+                        setActiveScreen("J4");
+                      }}
+                    >
+                      {ctx.tBi("بدء اختبار التزكية الآلية ←", "Start Automated Attestation →")}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <h3 style={{ marginBottom: "0.65rem", color: "#0f172a", fontSize: "1.02rem" }}>
+            🎯 {ctx.tBi("تقييمات مهارات تخصصك الفردية", "Individual Skill Assessments for")} ({specLabel})
+          </h3>
+          <div className="exam-horizontal-list">
+            {(ctx.activeDomainSpecMeta.skills || []).map((skMeta, idx) => {
+              const userSk = ctx.skills.find((s) => s.name_ar === skMeta.name_ar);
+              const isVerified = userSk && userSk.source === "assessed";
+              const skDisplayName = ctx.lang === "en" ? skMeta.name_en : skMeta.name_ar;
+              return (
+                <div key={skMeta.code || skMeta.name_ar} className="exam-horizontal-row">
+                  <div className="exam-row-main">
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.35rem" }}>
+                      <span className="badge badge-navy">
+                        {idx === 0
+                          ? ctx.tBi("محاكاة عملية", "Practical Simulation")
+                          : idx === 1
+                          ? ctx.tBi("سيناريو تطبيقي", "Applied Scenario")
+                          : ctx.tBi("حالة معيارية", "Standard Case")}
+                      </span>
+                      {isVerified ? (
+                        <span className="badge badge-green">
+                          ✓ {ctx.tBi("مجتاز وموثّق", "Passed & Verified")} ({ctx.tBi("المستوى", "Level")} {userSk.level}/5)
+                        </span>
+                      ) : (
+                        <span className="badge badge-gold">{ctx.tBi("بانتظار التوثيق", "Pending Verification")}</span>
+                      )}
+                    </div>
+                    <h3 style={{ margin: "0 0 0.25rem", fontSize: "1.05rem", color: "#223340" }}>
+                      {ctx.tBi("اختبار توثيق مهارة:", "Skill Verification Exam:")} {skDisplayName}
+                    </h3>
+                    <p style={{ margin: 0, fontSize: "0.85rem", color: "#526370", lineHeight: 1.55 }}>
+                      {ctx.tBi(
+                        `يقيس قدرتك التطبيقية في «${skMeta.name_ar}» ضمن تخصص «${ctx.activeDomainSpecMeta.name_ar}».`,
+                        `Measures applied competency in "${skMeta.name_en}" under "${ctx.activeDomainSpecMeta.name_en}".`
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="exam-row-actions">
+                    <span style={{ fontSize: "0.82rem", color: "#5B6B78", fontWeight: 700 }}>
+                      ⏱ {mergedPractical ? mergedPractical.duration_min : 10} {ctx.tBi("دقائق", "min")} • {ctx.tBi("اجتياز", "Pass")} {mergedPractical ? mergedPractical.pass_mark : 60}%
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => {
+                        ctx.setActiveAssessmentObj(mergedPractical);
+                        ctx.setActiveAssessmentSkillName(skMeta.name_ar);
+                        setActiveScreen("J4");
+                      }}
+                    >
+                      {isVerified ? ctx.tBi("إعادة الاختبار ←", "Retake Exam →") : ctx.tBi("فتح التقييم ←", "Open Assessment →")}
                     </button>
                   </div>
                 </div>
@@ -7913,56 +9665,82 @@ function renderActiveScreen(ctx) {
           </div>
         </div>
       );
+    }
 
     // -----------------------------------------------------------------------
-    // أداء التقييم العملي الخالي من المشتتات بنمط HackerRank (J4)
+    // أداء التقييم العملي والتزكية الآلية الخالي من المشتتات (J4)
     // -----------------------------------------------------------------------
     case "J4": {
-      const EXAM_CHOICES = [
-        { key: "a", text: "أ) الاستمرار في التشغيل المباشر وتجاهل القراءات طالما لم يتوقف النظام كلياً" },
-        { key: "b", text: "ب) عزل الدائرة/المصدر وفحص المخطط الفني وأجهزة القياس المعيارية وتوثيق القراءة قبل إعادة التشغيل" },
-        { key: "c", text: "ج) إلغاء قواطع الحماية لتفادي الانقطاع المتكرر" },
-        { key: "d", text: "د) الاعتماد على التقدير الشخصي دون الرجوع لدليل السلامة والمخطط" },
-      ];
+      const bank = ctx.activeDomainBank || {};
+      const activeExam =
+        ctx.activeAssessmentObj && ctx.activeAssessmentObj.specialization === ctx.userSpecialization
+          ? ctx.activeAssessmentObj
+          : bank.practical || {
+              id: `prac-${ctx.userSpecialization}`,
+              specialization: ctx.userSpecialization,
+              title_ar: ctx.activeDomainSpecMeta.name_ar,
+              title_en: ctx.activeDomainSpecMeta.name_en,
+              duration_min: 10,
+              pass_mark: 60,
+              questions: [],
+            };
+      const questions = Array.isArray(activeExam.questions) ? activeExam.questions : [];
+      const currentQ = questions[ctx.examQuestionIdx] || questions[0] || null;
+      const specLabel = ctx.lang === "en" ? ctx.activeDomainSpecMeta.name_en : ctx.activeDomainSpecMeta.name_ar;
+      const examTitle = ctx.lang === "en" ? (activeExam.title_en || specLabel) : (activeExam.title_ar || specLabel);
+      const answeredCount = questions.filter(
+        (q) => ctx.examAnswers[q.id] !== undefined && ctx.examAnswers[q.id] !== null
+      ).length;
+
       if (!ctx.examStarted) {
         return (
           <div className="hackerrank-shell">
             <div className="hackerrank-topbar">
               <div>
-                <span className="badge badge-green" style={{ marginBottom: "0.35rem" }}>
-                  التعريف بمتطلبات الاختبار
-                </span>
+                <div className="nsis-pills-row" style={{ marginBottom: "0.45rem" }}>
+                  <span className="badge badge-green">
+                    {ctx.tBi("التعريف بمتطلبات الاختبار", "Assessment Briefing")}
+                  </span>
+                  <span className="nsis-domain-pill">
+                    {ctx.activeDomainSpecMeta.icon || "🎯"} {specLabel}
+                  </span>
+                </div>
                 <h2 style={{ fontSize: "1.34rem", color: "#223340", margin: 0 }}>
-                  تقييم المهارة العملية: «{ctx.activeAssessmentSkillName}»
+                  {examTitle}
                 </h2>
                 <p style={{ fontSize: "0.86rem", color: "#5B6B78", margin: "0.25rem 0 0" }}>
-                  المسار المرتبط: {ctx.activeTrack.title} • الممتحن: {ctx.currentUser.full_name}
+                  {ctx.tBi("الممتحن:", "Examinee:")} {ctx.currentUser.full_name} • {ctx.tBi("عدد الأسئلة:", "Questions:")} {questions.length}
                 </p>
               </div>
-              <span className="badge badge-navy">المؤقت جاهز (لا يبدأ قبل اختيار البدء)</span>
+              <span className="badge badge-navy">
+                {ctx.tBi("المؤقت جاهز (لا يبدأ قبل اختيار البدء)", "Timer Ready (Does not start until you click Start)")}
+              </span>
             </div>
 
             <div className="exam-briefing-grid">
               <div className="exam-briefing-tile">
-                <strong>5 دقائق</strong>
-                <span>المدة المخصّصة للإجابة</span>
+                <strong>{activeExam.duration_min || 10} {ctx.tBi("دقائق", "min")}</strong>
+                <span>{ctx.tBi("المدة المخصّصة للإجابة", "Allocated Exam Duration")}</span>
               </div>
               <div className="exam-briefing-tile">
-                <strong>سيناريو تطبيقي</strong>
-                <span>موقف عملي من واقع العمل</span>
+                <strong>{questions.length} {ctx.tBi("أسئلة تطبيقية", "Applied Questions")}</strong>
+                <span>{ctx.tBi("خاصة بتخصصك فقط", "Strictly Tailored to Your Specialization")}</span>
               </div>
               <div className="exam-briefing-tile">
-                <strong>مرن وهادئ</strong>
-                <span>يمكنك إيقاف المؤقت أو إخفاؤه</span>
+                <strong>{ctx.tBi("مرن وهادئ", "Calm & Flexible")}</strong>
+                <span>{ctx.tBi("لم تُحدد أي إجابة مسبقاً", "Zero Answers Pre-Selected")}</span>
               </div>
             </div>
 
             <div style={{ background: "#F8FAF9", border: "1px solid #DCE5E3", borderRadius: "14px", padding: "1.1rem 1.25rem", marginBottom: "1.25rem" }}>
               <strong style={{ color: "#223340", display: "block", marginBottom: "0.35rem" }}>
-                قبل أن تبدأ:
+                {ctx.tBi("قبل أن تبدأ:", "Before You Begin:")}
               </strong>
               <p style={{ margin: 0, fontSize: "0.88rem", color: "#526370", lineHeight: 1.65 }}>
-                ستُعرض عليك حالة عملية تتطلب اختيار الإجراء الصحيح في «{ctx.activeAssessmentSkillName}». لن يبدأ العد التنازلي إلا عند الضغط على زر البدء أدناه.
+                {ctx.tBi(
+                  `ستُعرض عليك ${questions.length} أسئلة عملية في مجال «${specLabel}». لن يبدأ العد التنازلي ولا توجد أي إجابة محددة مسبقاً قبل الضغط على زر البدء أدناه.`,
+                  `You will answer ${questions.length} practical questions strictly in "${specLabel}". The countdown will NOT start and zero answers are pre-selected until you click Start below.`
+                )}
               </p>
             </div>
 
@@ -7971,13 +9749,9 @@ function renderActiveScreen(ctx) {
                 type="button"
                 className="btn btn-primary btn-glow-cta"
                 style={{ flex: 1, minHeight: "48px", fontSize: "0.96rem" }}
-                onClick={() => {
-                  ctx.setSelectedAnswer("");
-                  ctx.setExamTimerPaused(false);
-                  ctx.setExamStarted(true);
-                }}
+                onClick={() => ctx.handleStartExamSession(activeExam)}
               >
-                ▶ ابدأ الاختبار الآن
+                {ctx.tBi("▶ ابدأ الاختبار الآن", "▶ Start Assessment Now")}
               </button>
               <button
                 type="button"
@@ -7985,24 +9759,33 @@ function renderActiveScreen(ctx) {
                 style={{ minHeight: "48px" }}
                 onClick={() => setActiveScreen("J3")}
               >
-                العودة لقائمة الاختبارات
+                {ctx.tBi("العودة لقائمة الاختبارات", "Back to Assessments List")}
               </button>
             </div>
           </div>
         );
       }
+
+      const qOptions = currentQ
+        ? (ctx.lang === "en" ? currentQ.options_en || currentQ.options_ar : currentQ.options_ar || currentQ.options_en) || []
+        : [];
+      const qPrompt = currentQ
+        ? (ctx.lang === "en" ? currentQ.prompt_en || currentQ.prompt_ar : currentQ.prompt_ar || currentQ.prompt_en)
+        : "";
+      const chosenIdx = currentQ ? ctx.examAnswers[currentQ.id] : undefined;
+
       return (
         <div className="hackerrank-shell">
           <div className="hackerrank-topbar">
             <div>
               <span className="badge badge-green" style={{ marginBottom: "0.35rem" }}>
-                وضع التركيز العملي • بدون مشتتات
+                {ctx.tBi("وضع التركيز العملي • بدون مشتتات", "Focused Practical Mode • Distraction-Free")}
               </span>
-              <h2 style={{ fontSize: "1.28rem", color: "#223340", margin: 0 }}>
-                اختبار المهارة: «{ctx.activeAssessmentSkillName}»
+              <h2 style={{ fontSize: "1.24rem", color: "#223340", margin: 0 }}>
+                {examTitle}
               </h2>
               <p style={{ fontSize: "0.84rem", color: "#5B6B78", margin: "0.2rem 0 0" }}>
-                المسار: {ctx.activeTrack.title} • الممتحن: {ctx.currentUser.full_name}
+                {specLabel} • {ctx.currentUser.full_name}
               </p>
             </div>
 
@@ -8019,7 +9802,7 @@ function renderActiveScreen(ctx) {
                 style={{ padding: "0.38rem 0.75rem", fontSize: "0.8rem" }}
                 onClick={() => ctx.setExamTimerPaused((p) => !p)}
               >
-                {ctx.examTimerPaused ? "▶ استئناف الوقت" : "⏸ إيقاف مؤقت"}
+                {ctx.examTimerPaused ? ctx.tBi("▶ استئناف الوقت", "▶ Resume Timer") : ctx.tBi("⏸ إيقاف مؤقت", "⏸ Pause Timer")}
               </button>
               <button
                 type="button"
@@ -8027,77 +9810,117 @@ function renderActiveScreen(ctx) {
                 style={{ padding: "0.38rem 0.75rem", fontSize: "0.8rem" }}
                 onClick={() => ctx.setExamTimerHidden((h) => !h)}
               >
-                {ctx.examTimerHidden ? "👁 إظهار المؤقت" : "🙈 إخفاء المؤقت"}
+                {ctx.examTimerHidden ? ctx.tBi("👁 إظهار المؤقت", "👁 Show Timer") : ctx.tBi("🙈 إخفاء المؤقت", "🙈 Hide Timer")}
               </button>
             </div>
           </div>
 
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", fontWeight: 700, color: "#526370", marginBottom: "0.4rem" }}>
-            <span>تقدّم الجلسة العملية</span>
-            <span>{ctx.selectedAnswer ? "تم اختيار الإجابة ✓" : "بانتظار اختيارك"}</span>
+            <span>
+              {ctx.tBi(
+                `السؤال ${ctx.examQuestionIdx + 1} من ${questions.length}`,
+                `Question ${ctx.examQuestionIdx + 1} of ${questions.length}`
+              )}
+            </span>
+            <span>
+              {answeredCount} / {questions.length} {ctx.tBi("تمت الإجابة", "Answered")}
+            </span>
           </div>
           <div className="hackerrank-progress-track">
-            <div className="hackerrank-progress-fill" style={{ width: ctx.selectedAnswer ? "100%" : "0%" }} />
+            <div
+              className="hackerrank-progress-fill"
+              style={{ width: `${questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0}%` }}
+            />
           </div>
 
-          <div style={{ background: "#F8FAF9", border: "1px solid #E2EAE8", borderRadius: "14px", padding: "1.2rem 1.35rem", marginBottom: "1.25rem" }}>
-            <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1F635D", display: "block", marginBottom: "0.35rem" }}>
-              السيناريو التطبيقي المطلوب
-            </span>
-            <h3 style={{ fontSize: "1.06rem", lineHeight: 1.65, color: "#223340", margin: 0 }}>
-              أثناء تكليفك بمهمة ميدانية تتطلب مهارة «{ctx.activeAssessmentSkillName}» ضمن فريق «{ctx.activeTrack.title}»، واجهت تذبذباً في القراءات الأولية. ما هو الإجراء الهندسي المعياري الصحيح؟
-            </h3>
-          </div>
-
-          <div>
-            {EXAM_CHOICES.map((opt) => (
-              <div
-                key={opt.key}
-                role="button"
-                tabIndex={0}
-                className={`hackerrank-option ${ctx.selectedAnswer === opt.key ? "selected" : ""}`}
-                onClick={() => ctx.setSelectedAnswer(opt.key)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    ctx.setSelectedAnswer(opt.key);
-                  }
-                }}
-              >
-                <span
-                  style={{
-                    width: "22px",
-                    height: "22px",
-                    borderRadius: "50%",
-                    border: ctx.selectedAnswer === opt.key ? "6px solid #1F635D" : "2px solid #94A3B8",
-                    flexShrink: 0,
-                    background: "#FFFFFF",
-                  }}
-                />
-                <span style={{ fontSize: "0.94rem", color: "#223340", fontWeight: ctx.selectedAnswer === opt.key ? 700 : 500, lineHeight: 1.5 }}>
-                  {opt.text}
+          {currentQ && (
+            <>
+              <div style={{ background: "#F8FAF9", border: "1px solid #E2EAE8", borderRadius: "14px", padding: "1.2rem 1.35rem", marginBottom: "1.25rem" }}>
+                <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#1F635D", display: "block", marginBottom: "0.35rem" }}>
+                  {ctx.tBi("لم يتم تحديد أي إجابة مسبقاً — اختر الإجابة الصحيحة بنفسك", "No answer is pre-selected — choose your answer carefully")}
                 </span>
+                <h3 style={{ fontSize: "1.06rem", lineHeight: 1.65, color: "#223340", margin: 0 }}>
+                  {qPrompt}
+                </h3>
               </div>
-            ))}
-          </div>
+
+              <div>
+                {qOptions.map((optText, idx) => {
+                  const isSelected = chosenIdx === idx;
+                  return (
+                    <div
+                      key={`${currentQ.id}-${idx}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      className={`hackerrank-option ${isSelected ? "selected" : ""}`}
+                      onClick={() => ctx.setExamAnswers((prev) => ({ ...prev, [currentQ.id]: idx }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          ctx.setExamAnswers((prev) => ({ ...prev, [currentQ.id]: idx }));
+                        }
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "22px",
+                          height: "22px",
+                          borderRadius: "50%",
+                          border: isSelected ? "6px solid #1F635D" : "2px solid #94A3B8",
+                          flexShrink: 0,
+                          background: "#FFFFFF",
+                        }}
+                      />
+                      <span style={{ fontSize: "0.94rem", color: "#223340", fontWeight: isSelected ? 700 : 500, lineHeight: 1.5 }}>
+                        {optText}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div style={{ display: "flex", gap: "0.75rem", marginTop: "1.35rem", flexWrap: "wrap" }}>
             <button
               type="button"
-              className="btn btn-primary"
-              style={{ flex: 1, minHeight: "46px", opacity: ctx.selectedAnswer ? 1 : 0.6, cursor: ctx.selectedAnswer ? "pointer" : "not-allowed" }}
-              disabled={!ctx.selectedAnswer}
-              onClick={ctx.handleSubmitAssessment}
+              className="btn btn-outline"
+              disabled={ctx.examQuestionIdx <= 0}
+              onClick={() => ctx.setExamQuestionIdx((i) => Math.max(0, i - 1))}
             >
-              ✓ تسليم الإجابة واعتماد التقييم
+              {ctx.tBi("السؤال السابق", "Previous Question")}
             </button>
-            <button className="btn btn-outline" style={{ minHeight: "46px" }} onClick={() => setActiveScreen("J2")}>
-              الخروج والعودة لمحفظتي
+
+            {ctx.examQuestionIdx < questions.length - 1 && (
+              <button
+                type="button"
+                className="btn btn-amber"
+                onClick={() => ctx.setExamQuestionIdx((i) => Math.min(questions.length - 1, i + 1))}
+              >
+                {ctx.tBi("السؤال التالي", "Next Question")}
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ flex: 1, minHeight: "46px", opacity: answeredCount > 0 ? 1 : 0.6, cursor: answeredCount > 0 ? "pointer" : "not-allowed" }}
+              disabled={answeredCount === 0}
+              onClick={() => ctx.handleSubmitAssessment(activeExam)}
+            >
+              {ctx.tBi("✓ تسليم الإجابة واعتماد التقييم", "✓ Submit Answer & Verify Competency")}
+            </button>
+            <button className="btn btn-outline" style={{ minHeight: "46px" }} onClick={() => setActiveScreen("J3")}>
+              {ctx.tBi("العودة لقائمة الاختبارات", "Back to Assessments")}
             </button>
           </div>
 
           <p style={{ fontSize: "0.78rem", color: "#64748B", marginTop: "1rem", textAlign: "center" }}>
-            🛡️ يتم التصحيح المرجعي بأمان على الخادم (أو يُحفظ للمزامنة التلقائية إذا انقطع الاتصال).
+            {ctx.tBi(
+              "🛡️ يتم التصحيح المرجعي بأمان على الخادم (أو يُحفظ للمزامنة التلقائية إذا انقطع الاتصال).",
+              "🛡️ Answers are graded securely server-side (or queued locally in IndexedDB when offline)."
+            )}
           </p>
         </div>
       );
@@ -8109,8 +9932,13 @@ function renderActiveScreen(ctx) {
     case "J5": {
       const res = ctx.lastAttemptScore || { score: 95, offline: false, level: 4, skillName: ctx.activeAssessmentSkillName };
       const tier = getMasteryTier(res.score);
-      const levelWords = ["تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير معتمد"];
+      const levelWords = ctx.lang === "en"
+        ? ["Foundational", "Beginner", "Good", "Advanced", "Certified Expert"]
+        : ["تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير معتمد"];
       const qualitativeLevel = levelWords[Math.max(0, Math.min(4, (Number(res.level) || 4) - 1))];
+      const displaySkillName = ctx.lang === "en"
+        ? (res.skillNameEn || translateStringToEn(res.skillName || ctx.activeAssessmentSkillName))
+        : (res.skillName || ctx.activeAssessmentSkillName);
       return (
         <div>
           <div className="clay-celebrate-card">
@@ -8121,7 +9949,7 @@ function renderActiveScreen(ctx) {
                   size={124}
                   stroke={11}
                   color={tier.color}
-                  sublabel={res.score >= 75 ? "اجتياز ✓" : "تحسين"}
+                  sublabel={res.score >= 75 ? ctx.tBi("اجتياز ✓", "Passed ✓") : ctx.tBi("تحسين", "Improve")}
                   label={qualitativeLevel}
                 />
               </div>
@@ -8130,11 +9958,18 @@ function renderActiveScreen(ctx) {
                   ✨ {tier.label}
                 </span>
                 <h2 style={{ color: "#FFFFFF", fontSize: "1.42rem", marginBottom: "0.4rem" }}>
-                  تهانينا! اكتمل تقييم مهارة «{res.skillName || ctx.activeAssessmentSkillName}»
+                  {ctx.tBi(
+                    `تهانينا! اكتمل تقييم مهارة «${displaySkillName}»`,
+                    `Congratulations! "${displaySkillName}" Assessment Completed`
+                  )}
                 </h2>
                 <p style={{ color: "#D6EAE6", fontSize: "0.92rem", lineHeight: 1.7, margin: 0 }}>
-                  {tier.hint} — تم تحديث مستوى هذه المهارة في سجلك إلى <strong>«{qualitativeLevel}»</strong> (
-                  {res.offline ? "محفوظ محلياً بانتظار المزامنة" : "موثّق ومزكّى آلياً ✓"}).
+                  {tier.hint} — {ctx.tBi("تم تحديث مستوى هذه المهارة في سجلك إلى", "Your skill level has been updated in your profile to")}{" "}
+                  <strong>«{qualitativeLevel}»</strong> (
+                  {res.offline
+                    ? ctx.tBi("محفوظ محلياً بانتظار المزامنة", "Saved locally pending sync")
+                    : ctx.tBi("موثّق ومزكّى آلياً ✓", "Verified & auto-attested ✓")}
+                  ).
                 </p>
               </div>
             </div>
@@ -8143,13 +9978,13 @@ function renderActiveScreen(ctx) {
           <div className="card">
             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
               <button className="btn btn-primary" onClick={() => setActiveScreen("J6")}>
-                استكشاف جاهزيتك ومسار التعلّم (J6) ←
+                {ctx.tBi("استكشاف جاهزيتك ومسار التعلّم (J6) ←", "Explore Readiness & Learning Path (J6) →")}
               </button>
               <button className="btn btn-amber" onClick={() => setActiveScreen("J8")}>
-                مشاهدة فرص العمل المطابقة (J8)
+                {ctx.tBi("مشاهدة فرص العمل المطابقة (J8)", "View Matched Job Opportunities (J8)")}
               </button>
               <button className="btn btn-outline" onClick={() => setActiveScreen("J9")}>
-                بطاقة المهارة الرقمية
+                {ctx.tBi("بطاقة المهارة الرقمية", "Digital Skill Card")}
               </button>
             </div>
           </div>
@@ -8163,8 +9998,13 @@ function renderActiveScreen(ctx) {
     case "J6": {
       const readinessPct = Math.max(0, Math.min(100, 100 - Math.round(ctx.totalDynamicGapPct || 0)));
       const readinessTier = getMasteryTier(readinessPct);
-      const levelNames = ["غير مسجلة", "تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير"];
+      const levelNames = ctx.lang === "en"
+        ? ["Not Listed", "Foundational", "Beginner", "Good", "Advanced", "Expert"]
+        : ["غير مسجلة", "تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير"];
       const gapsCount = ctx.dynamicSkillRows.filter((r) => r.gap_k > 0).length;
+      const trackTitleDisplay = ctx.lang === "en"
+        ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title))
+        : ctx.activeTrack.title;
       return (
         <div>
           <div className="card" style={{ borderTop: "4px solid #1F635D" }}>
@@ -8174,28 +10014,34 @@ function renderActiveScreen(ctx) {
                 size={124}
                 stroke={11}
                 color={readinessTier.color}
-                sublabel={readinessPct >= 75 ? "جاهز ✓" : "قريب"}
-                label="جاهزية المسار"
+                sublabel={readinessPct >= 75 ? ctx.tBi("جاهز ✓", "Ready ✓") : ctx.tBi("قريب", "Close")}
+                label={ctx.tBi("جاهزية المسار", "Track Readiness")}
               />
               <div style={{ flex: 1 }}>
                 <span className={`badge ${readinessTier.badgeClass}`} style={{ marginBottom: "0.45rem" }}>
                   {readinessTier.label}
                 </span>
                 <h2 style={{ color: "#223340", fontSize: "1.34rem", marginBottom: "0.3rem" }}>
-                  خارطة جاهزيتك لوظيفة «{ctx.activeTrack.title}»
+                  {ctx.tBi(`خارطة جاهزيتك لوظيفة «${trackTitleDisplay}»`, `Your Readiness Map for "${trackTitleDisplay}"`)}
                 </h2>
                 <p style={{ color: "#526370", fontSize: "0.9rem", lineHeight: 1.65 }}>
                   {gapsCount === 0
-                    ? "أتممت جميع المهارات الأساسية بنجاح — ملفك في مستوى جاهزية ممتاز للتقديم المباشر."
-                    : `لديك أساس قوي في معظم المهارات، ويتبقى تطوير ${gapsCount} مهارات عبر مسار تدريب مختصر لإغلاق الفجوة بالكامل.`}
+                    ? ctx.tBi(
+                        "أتممت جميع المهارات الأساسية بنجاح — ملفك في مستوى جاهزية ممتاز للتقديم المباشر.",
+                        "You have completed all core competencies — your profile is at peak readiness for direct application."
+                      )
+                    : ctx.tBi(
+                        `لديك أساس قوي في معظم المهارات، ويتبقى تطوير ${gapsCount} مهارات عبر مسار تدريب مختصر لإغلاق الفجوة بالكامل.`,
+                        `You have a solid base in most competencies; ${gapsCount} skill(s) remain to upskill through a targeted learning path.`
+                      )}
                 </p>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                 <button className="btn btn-amber" onClick={() => setActiveScreen("J7")}>
-                  فتح مسار التعلّم الموصى به ←
+                  {ctx.tBi("فتح مسار التعلّم الموصى به ←", "Open Recommended Learning Path →")}
                 </button>
                 <button className="btn btn-outline" onClick={() => setActiveScreen("J8")}>
-                  مطابقة الوظائف ({Math.round((ctx.calibratedConfidence || 0) * 100)}%)
+                  {ctx.tBi("مطابقة الوظائف", "Job Match")} ({Math.round((ctx.calibratedConfidence || 0) * 100)}%)
                 </button>
               </div>
             </div>
@@ -8206,19 +10052,25 @@ function renderActiveScreen(ctx) {
                 const rowTier = getMasteryTier(skillPct);
                 const currLabel = levelNames[Math.max(0, Math.min(5, Math.round(row.current_level || 0)))];
                 const reqLabel = levelNames[Math.max(0, Math.min(5, Math.round(row.req_level || 4)))];
+                const rowName = ctx.lang === "en" ? (row.name_en || translateStringToEn(row.name_ar)) : row.name_ar;
+                const rowCourseTitle = ctx.lang === "en" ? (row.course_title_en || translateStringToEn(row.course_title)) : row.course_title;
                 return (
                   <div key={row.name_ar} className="skill-pro-card">
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
                       <div>
-                        <strong style={{ fontSize: "1rem", color: "#223340" }}>{row.name_ar}</strong>
+                        <strong style={{ fontSize: "1rem", color: "#223340" }}>{rowName}</strong>
                         {row.is_mandatory && (
-                          <span className="badge badge-navy" style={{ marginRight: "0.45rem", fontSize: "0.72rem" }}>
-                            أساسية
+                          <span className="badge badge-navy" style={{ marginInlineStart: "0.45rem", fontSize: "0.72rem" }}>
+                            {ctx.tBi("أساسية", "Core")}
                           </span>
                         )}
                       </div>
                       <span className={`badge ${row.gap_k === 0 ? "badge-green" : "badge-gold"}`}>
-                        {row.gap_k === 0 ? "مكتملة ✓" : row.gap_k >= 0.5 ? "تطوير أساسي" : "تحسين جزئي"}
+                        {row.gap_k === 0
+                          ? ctx.tBi("مكتملة ✓", "Completed ✓")
+                          : row.gap_k >= 0.5
+                          ? ctx.tBi("تطوير أساسي", "Priority Gap")
+                          : ctx.tBi("تحسين جزئي", "Minor Gap")}
                       </span>
                     </div>
 
@@ -8233,8 +10085,8 @@ function renderActiveScreen(ctx) {
                     </div>
 
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", color: "#526370" }}>
-                      <span>مستواك: <strong>{currLabel}</strong></span>
-                      <span>المطلوب: <strong>{reqLabel}</strong></span>
+                      <span>{ctx.tBi("مستواك:", "Your Level:")} <strong>{currLabel}</strong></span>
+                      <span>{ctx.tBi("المطلوب:", "Required:")} <strong>{reqLabel}</strong></span>
                     </div>
 
                     {row.gap_k > 0 && (
@@ -8245,7 +10097,7 @@ function renderActiveScreen(ctx) {
                           style={{ padding: "0.38rem 0.8rem", fontSize: "0.8rem" }}
                           onClick={() => setActiveScreen("J7")}
                         >
-                          دورة: {row.course_title}
+                          {ctx.tBi("دورة:", "Course:")} {rowCourseTitle}
                         </button>
                         <button
                           type="button"
@@ -8256,7 +10108,7 @@ function renderActiveScreen(ctx) {
                             setActiveScreen("J4");
                           }}
                         >
-                          تقييم مباشر
+                          {ctx.tBi("تقييم مباشر", "Take Exam")}
                         </button>
                       </div>
                     )}
@@ -8271,15 +10123,17 @@ function renderActiveScreen(ctx) {
                 className="btn btn-outline"
                 onClick={() => ctx.setShowGapMathDetails((v) => !v)}
               >
-                {ctx.showGapMathDetails ? "إخفاء الجدول الرقمي التفصيلي ▲" : "عرض الأرقام والجدول الرياضي التفصيلي ▼"}
+                {ctx.showGapMathDetails
+                  ? ctx.tBi("إخفاء الجدول الرقمي التفصيلي ▲", "Hide Detailed Breakdown Table ▲")
+                  : ctx.tBi("عرض الأرقام والجدول الرياضي التفصيلي ▼", "Show Detailed Weighted Gap Table ▼")}
               </button>
 
               <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
                 <button className="btn btn-outline" onClick={() => setActiveScreen("J2")}>
-                  تعديل مهاراتي أو الهدف الوظيفي
+                  {ctx.tBi("تعديل مهاراتي أو الهدف الوظيفي", "Edit My Skills or Target Track")}
                 </button>
                 <button className="btn btn-outline" onClick={() => { ctx.handleSendSms("فجوة"); setActiveScreen("J10"); }}>
-                  إرسال ملخص SMS
+                  {ctx.tBi("إرسال ملخص SMS", "Send SMS Summary")}
                 </button>
               </div>
             </div>
@@ -8290,30 +10144,35 @@ function renderActiveScreen(ctx) {
                   <table>
                     <thead>
                       <tr>
-                        <th>المهارة المطلوبة</th>
-                        <th>المطلوب</th>
-                        <th>الوزن</th>
-                        <th>مستواك</th>
-                        <th>فجوة المهارة</th>
-                        <th>الإسهام الموزون</th>
+                        <th>{ctx.tBi("المهارة المطلوبة", "Required Skill")}</th>
+                        <th>{ctx.tBi("المطلوب", "Required")}</th>
+                        <th>{ctx.tBi("الوزن", "Weight")}</th>
+                        <th>{ctx.tBi("مستواك", "Your Level")}</th>
+                        <th>{ctx.tBi("فجوة المهارة", "Skill Gap")}</th>
+                        <th>{ctx.tBi("الإسهام الموزون", "Weighted Gap")}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {ctx.dynamicSkillRows.map((row) => (
-                        <tr key={row.name_ar}>
-                          <td><strong>{row.name_ar}</strong></td>
-                          <td>{row.req_level} / 5</td>
-                          <td>{row.weight.toFixed(2)}</td>
-                          <td>{row.current_level} / 5 ({row.verification_status})</td>
-                          <td>{row.gap_k.toFixed(2)}</td>
-                          <td><strong>{row.weighted_gap.toFixed(3)} ({(row.weighted_gap * 100).toFixed(1)}%)</strong></td>
-                        </tr>
-                      ))}
+                      {ctx.dynamicSkillRows.map((row) => {
+                        const rowName = ctx.lang === "en" ? (row.name_en || translateStringToEn(row.name_ar)) : row.name_ar;
+                        const rowVer = ctx.lang === "en" ? translateStringToEn(row.verification_status) : row.verification_status;
+                        return (
+                          <tr key={row.name_ar}>
+                            <td><strong>{rowName}</strong></td>
+                            <td>{row.req_level} / 5</td>
+                            <td>{row.weight.toFixed(2)}</td>
+                            <td>{row.current_level} / 5 ({rowVer})</td>
+                            <td>{row.gap_k.toFixed(2)}</td>
+                            <td><strong>{row.weighted_gap.toFixed(3)} ({(row.weighted_gap * 100).toFixed(1)}%)</strong></td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
                 <div className="alert-banner" style={{ marginTop: "0.75rem" }}>
-                  إجمالي الفجوة الموزونة: <strong>{ctx.totalDynamicGapPct}%</strong> • درجة الثقة المعايرة للمطابقة: <strong>{ctx.calibratedConfidence}</strong>
+                  {ctx.tBi("إجمالي الفجوة الموزونة:", "Total Weighted Gap:")} <strong>{ctx.totalDynamicGapPct}%</strong> •{" "}
+                  {ctx.tBi("درجة الثقة المعايرة للمطابقة:", "Calibrated Match Confidence:")} <strong>{ctx.calibratedConfidence}</strong>
                 </div>
               </div>
             )}
@@ -8329,45 +10188,65 @@ function renderActiveScreen(ctx) {
       const missingRows = ctx.dynamicSkillRows
         .filter((r) => r.gap_k > 0)
         .sort((a, b) => b.weighted_gap - a.weighted_gap);
-      const levelNames = ["غير مسجلة", "تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير"];
+      const levelNames = ctx.lang === "en"
+        ? ["Not Listed", "Foundational", "Beginner", "Good", "Advanced", "Expert"]
+        : ["غير مسجلة", "تأسيسي", "مبتدئ", "جيد", "متقدم", "خبير"];
+      const trackTitleDisplay = ctx.lang === "en"
+        ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title))
+        : ctx.activeTrack.title;
+      const specMetaLabel = ctx.activeDomainSpecMeta
+        ? (ctx.lang === "en" ? ctx.activeDomainSpecMeta.name_en : ctx.activeDomainSpecMeta.name_ar)
+        : "";
+      const domainCourses = Array.isArray(ctx.domainCoursesList) ? ctx.domainCoursesList : [];
       return (
         <div>
           <div className="card" style={{ borderTop: "4px solid #1F635D" }}>
             <div className="card-header">
               <div>
                 <span className="badge badge-green" style={{ marginBottom: "0.35rem" }}>
-                  مسار تعلّم موجّه • خطوة بخطوة
+                  {ctx.tBi("مسار تعلّم موجّه • خطوة بخطوة", "Guided Learning Path • Step-by-Step")}
+                  {specMetaLabel ? ` • ${specMetaLabel}` : ""}
                 </span>
-                <h2>رحلتك لإتقان متطلبات «{ctx.activeTrack.title}»</h2>
+                <h2>{ctx.tBi(`رحلتك لإتقان متطلبات «${trackTitleDisplay}»`, `Your Path to Master "${trackTitleDisplay}"`)}</h2>
                 <p style={{ color: "#526370", fontSize: "0.88rem" }}>
-                  رتّبنا لك الدورات الأقصر أثراً أولاً بحيث تسد كل دورة فجوة مهارية محددة في ملفك وتؤهلك لشهادة موثقة.
+                  {ctx.tBi(
+                    "رتّبنا لك الدورات الأقصر أثراً أولاً بحيث تسد كل دورة فجوة مهارية محددة في ملفك وتؤهلك لشهادة موثقة.",
+                    "We prioritized high-impact courses tailored to your specialization so each module closes a specific gap and earns verified accreditation."
+                  )}
                 </p>
               </div>
               <button className="btn btn-outline" onClick={() => setActiveScreen("J6")}>
-                العودة لخارطة الجاهزية
+                {ctx.tBi("العودة لخارطة الجاهزية", "Back to Readiness Map")}
               </button>
             </div>
 
             {missingRows.length === 0 ? (
               <div className="alert-banner" style={{ background: "#E8F4F1", color: "#1F635D", borderColor: "#C5E0DA" }}>
-                🎉 تهانينا! أتقنت جميع المهارات الأساسية في مسار «{ctx.activeTrack.title}». يمكنك الانتقال مباشرةً لاستعراض الفرص المطابقة.
+                🎉 {ctx.tBi(
+                  `تهانينا! أتقنت جميع المهارات الأساسية في مسار «${trackTitleDisplay}». يمكنك الانتقال مباشرةً لاستعراض الفرص المطابقة.`,
+                  `Congratulations! You have mastered all core skills for "${trackTitleDisplay}". You can proceed directly to matched jobs.`
+                )}
               </div>
             ) : (
               <div className="coursera-path">
                 {missingRows.map((row, idx) => {
                   const fromWord = levelNames[Math.max(0, Math.min(5, Math.round(row.current_level || 0)))];
                   const toWord = levelNames[Math.max(0, Math.min(5, Math.round(row.req_level || 4)))];
+                  const rowName = ctx.lang === "en" ? (row.name_en || translateStringToEn(row.name_ar)) : row.name_ar;
+                  const rowCourseTitle = ctx.lang === "en" ? (row.course_title_en || translateStringToEn(row.course_title)) : row.course_title;
+                  const rowProvider = ctx.lang === "en" ? (row.course_provider_en || translateStringToEn(row.course_provider)) : row.course_provider;
                   return (
                     <div key={row.name_ar} className="coursera-step-card">
                       <div style={{ flex: 1, minWidth: "240px" }}>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.35rem", flexWrap: "wrap" }}>
-                          <span className="badge badge-navy">الخطوة {idx + 1}</span>
-                          <span className="badge badge-gold">{row.course_provider}</span>
+                          <span className="badge badge-navy">{ctx.tBi(`الخطوة ${idx + 1}`, `Step ${idx + 1}`)}</span>
+                          <span className="badge badge-gold">{rowProvider}</span>
                         </div>
-                        <h3 style={{ fontSize: "1.1rem", color: "#223340", marginBottom: "0.3rem" }}>{row.course_title}</h3>
+                        <h3 style={{ fontSize: "1.1rem", color: "#223340", marginBottom: "0.3rem" }}>{rowCourseTitle}</h3>
                         <p style={{ fontSize: "0.88rem", color: "#526370", margin: 0 }}>
-                          تستهدف مهارة <strong>«{row.name_ar}»</strong>: تنقلك من <span className="skill-pill-gap">{fromWord}</span> إلى{" "}
-                          <span className="skill-pill-ok">{toWord} ✓</span>
+                          {ctx.tBi("تستهدف مهارة", "Targets skill")} <strong>«{rowName}»</strong>:{" "}
+                          {ctx.tBi("تنقلك من", "upgrades you from")} <span className="skill-pill-gap">{fromWord}</span>{" "}
+                          {ctx.tBi("إلى", "to")} <span className="skill-pill-ok">{toWord} ✓</span>
                         </p>
                       </div>
 
@@ -8389,7 +10268,9 @@ function renderActiveScreen(ctx) {
                               {
                                 id: `sk-${Date.now()}`,
                                 name_ar: row.name_ar,
+                                name_en: row.name_en || translateStringToEn(row.name_ar),
                                 category: row.category,
+                                category_en: row.category_en || translateStringToEn(row.category),
                                 level: row.req_level,
                                 years: ctx.yearsExperience || 1,
                                 source: "certified",
@@ -8398,16 +10279,106 @@ function renderActiveScreen(ctx) {
                               },
                             ]);
                           }
-                          ctx.setSyncMessage(`🎓 تم إتمام «${row.course_title}» وتوثيق مهارة «${row.name_ar}» بمستوى ${toWord} ✓`);
+                          ctx.setSyncMessage(
+                            ctx.tBi(
+                              `🎓 تم إتمام «${row.course_title}» وتوثيق مهارة «${row.name_ar}» بمستوى ${toWord} ✓`,
+                              `🎓 Completed "${rowCourseTitle}" and verified "${rowName}" at ${toWord} level ✓`
+                            )
+                          );
                           setTimeout(() => ctx.setSyncMessage(""), 6000);
                           setActiveScreen("J6");
                         }}
                       >
-                        ✓ التحاق وإتمام الدورة وتوثيق المهارة
+                        {ctx.tBi("✓ التحاق وإتمام الدورة وتوثيق المهارة", "✓ Enroll, Complete & Verify Skill")}
                       </button>
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {domainCourses.length > 0 && (
+              <div style={{ marginTop: "1.5rem" }}>
+                <div className="card-header">
+                  <div>
+                    <h3 style={{ fontSize: "1.08rem", color: "#0f172a" }}>
+                      {ctx.tBi(
+                        `📚 الدورات التخصصية المعتمدة لمجال (${specMetaLabel})`,
+                        `📚 Specialized Courses for ${specMetaLabel}`
+                      )}
+                    </h3>
+                    <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
+                      {ctx.tBi(
+                        "دورات مصممة خصيصاً لتخصصك النشط من الجامعات ومعاهد التدريب المعتمدة:",
+                        "Courses filtered strictly for your active specialization from accredited Sudanese institutions:"
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="form-grid">
+                  {domainCourses.map((course) => {
+                    const cTitle = ctx.lang === "en" ? (course.title_en || translateStringToEn(course.title_ar)) : (course.title_ar || course.title);
+                    const cProvider = ctx.lang === "en" ? (course.provider_en || translateStringToEn(course.provider_ar)) : (course.provider_ar || course.provider);
+                    const cSkill = ctx.lang === "en" ? (course.skill_en || translateStringToEn(course.skill_ar)) : course.skill_ar;
+                    const cDur = ctx.lang === "en" ? (course.duration_en || translateStringToEn(course.duration)) : (course.duration_ar || course.duration);
+                    const cRegion = ctx.lang === "en" ? (course.state_en || translateStringToEn(course.region)) : (course.state_ar || course.region);
+                    return (
+                      <div key={course.id || cTitle} className="card" style={{ marginBottom: 0, borderTop: "4px solid #3B6E8C", background: "#f8fafc" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
+                          <strong style={{ fontSize: "0.96rem", color: "#0f172a" }}>{cTitle}</strong>
+                          <span className="badge badge-navy">📍 {cRegion}</span>
+                        </div>
+                        <p style={{ fontSize: "0.82rem", color: "#475569", margin: "0.35rem 0" }}>
+                          <strong>{ctx.tBi("الجهة:", "Provider:")}</strong> {cProvider}
+                        </p>
+                        <p style={{ fontSize: "0.8rem", color: "#334155", marginBottom: "0.7rem" }}>
+                          {ctx.tBi("المهارة:", "Target Skill:")} <strong>{cSkill}</strong> • {ctx.tBi("المدة:", "Duration:")} <strong>{cDur}</strong>
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          style={{ width: "100%", minHeight: "36px", fontSize: "0.8rem" }}
+                          onClick={() => {
+                            const exists = ctx.skills.some((s) => s.name_ar === course.skill_ar);
+                            if (exists) {
+                              ctx.setSkills(
+                                ctx.skills.map((s) =>
+                                  s.name_ar === course.skill_ar
+                                    ? { ...s, level: Math.max(s.level, course.target_level || 4), source: "certified", verification_status: "شهادة مركز تدريب ✓" }
+                                    : s
+                                )
+                              );
+                            } else if (course.skill_ar) {
+                              ctx.setSkills([
+                                ...ctx.skills,
+                                {
+                                  id: `sk-${Date.now()}`,
+                                  name_ar: course.skill_ar,
+                                  name_en: course.skill_en || translateStringToEn(course.skill_ar),
+                                  category: specMetaLabel || "تطوير مهني",
+                                  level: course.target_level || 4,
+                                  years: 1,
+                                  source: "certified",
+                                  verification_status: "شهادة مركز تدريب ✓",
+                                  is_informal: false,
+                                },
+                              ]);
+                            }
+                            ctx.setSyncMessage(
+                              ctx.tBi(
+                                `🎓 تم تسجيلك في «${course.title_ar || course.title}» وإضافة مهارة «${course.skill_ar}» إلى ملفك ✓`,
+                                `🎓 Enrolled in "${cTitle}" and added "${cSkill}" to your profile ✓`
+                              )
+                            );
+                            setTimeout(() => ctx.setSyncMessage(""), 5000);
+                          }}
+                        >
+                          {ctx.tBi("+ التحاق بالدورة التخصصية", "+ Enroll in Course")}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -8425,17 +10396,27 @@ function renderActiveScreen(ctx) {
       const matchedSkills = ctx.dynamicSkillRows.filter((r) => r.gap_k === 0);
       const partialSkills = ctx.dynamicSkillRows.filter((r) => r.current_level > 0 && r.gap_k > 0);
       const missingSkills = ctx.dynamicSkillRows.filter((r) => r.gap_k > 0);
+      const trackTitleDisplay = ctx.lang === "en"
+        ? (ctx.activeTrack.title_en || translateStringToEn(ctx.activeTrack.title))
+        : ctx.activeTrack.title;
+      const trackOrgDisplay = ctx.lang === "en"
+        ? (ctx.activeTrack.org_en || translateStringToEn(ctx.activeTrack.org))
+        : ctx.activeTrack.org;
       return (
         <div>
           <div className="card" style={{ borderTop: "4px solid #1F635D" }}>
             <div className="card-header">
               <div>
                 <span className="badge badge-green" style={{ marginBottom: "0.35rem" }}>
-                  مطابقة عادلة تعتمد على مهاراتك مع حماية كاملة لخصوصية بياناتك
+                  {ctx.tBi(
+                    "مطابقة عادلة تعتمد على مهاراتك مع حماية كاملة لخصوصية بياناتك",
+                    "Fair Skill-Based Matching with Full Privacy Protection"
+                  )}
                 </span>
-                <h2>تحليل ملاءمتك لوظيفة «{ctx.activeTrack.title}»</h2>
+                <h2>{ctx.tBi(`تحليل ملاءمتك لوظيفة «${trackTitleDisplay}»`, `Job Fit Analysis for "${trackTitleDisplay}"`)}</h2>
                 <p style={{ color: "#526370", fontSize: "0.86rem" }}>
-                  الجهة: <strong>{ctx.activeTrack.org}</strong> • رمز المرشح: <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong>
+                  {ctx.tBi("الجهة:", "Organization:")} <strong>{trackOrgDisplay}</strong> •{" "}
+                  {ctx.tBi("رمز المرشح:", "Candidate Alias:")} <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong>
                 </p>
               </div>
             </div>
@@ -8447,17 +10428,26 @@ function renderActiveScreen(ctx) {
                 stroke={11}
                 color={matchTier.color}
                 sublabel={`${matchPct}%`}
-                label="نسبة التطابق"
+                label={ctx.tBi("نسبة التطابق", "Match Score")}
               />
               <div style={{ flex: 1 }}>
                 <span className={`badge ${matchTier.badgeClass}`} style={{ marginBottom: "0.45rem" }}>
-                  {matchPct >= 75 ? "قرار مقترح: مؤهل بدرجة عالية للتقديم ✓" : matchPct > 0 ? "قرار مقترح: يمكنك التقديم أو تطوير المهارات الناقصة أولاً" : "قرار مقترح: أضف المهارات الأساسية قبل التقديم"}
+                  {matchPct >= 75
+                    ? ctx.tBi("قرار مقترح: مؤهل بدرجة عالية للتقديم ✓", "Recommendation: Highly Qualified to Apply ✓")
+                    : matchPct > 0
+                    ? ctx.tBi("قرار مقترح: يمكنك التقديم أو تطوير المهارات الناقصة أولاً", "Recommendation: Eligible to Apply or Upskill Missing Gaps First")
+                    : ctx.tBi("قرار مقترح: أضف المهارات الأساسية قبل التقديم", "Recommendation: Add Core Skills Before Applying")}
                 </span>
                 <h3 style={{ color: "#223340", fontSize: "1.2rem", marginBottom: "0.35rem" }}>
                   {matchTier.label}
                 </h3>
                 <p style={{ color: "#526370", fontSize: "0.9rem", lineHeight: 1.65 }}>
-                  استوفيت بالكامل {matchedSkills.length} مهارة{partialSkills.length > 0 ? ` ولديك أساس جزئي في ${partialSkills.length} مهارة` : ""} من أصل {ctx.dynamicSkillRows.length} مهارات مطلوبة لهذا الشاغر (مستوى الموثوقية الموثّقة: {trustPct}%)، وتُعرض كفاءاتك للجهة برمز المرشح <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong> دون كشف بياناتك الشخصية.
+                  {ctx.tBi(
+                    `استوفيت بالكامل ${matchedSkills.length} مهارة${partialSkills.length > 0 ? ` ولديك أساس جزئي في ${partialSkills.length} مهارة` : ""} من أصل ${ctx.dynamicSkillRows.length} مهارات مطلوبة لهذا الشاغر (مستوى الموثوقية الموثّقة: ${trustPct}%)، وتُعرض كفاءاتك للجهة برمز المرشح `,
+                    `You fully satisfy ${matchedSkills.length}${partialSkills.length > 0 ? ` (plus ${partialSkills.length} partial)` : ""} out of ${ctx.dynamicSkillRows.length} required skills for this role (Verified Trust: ${trustPct}%). Your competencies are shown under candidate alias `
+                  )}
+                  <strong>{ctx.currentUser.alias_code || "#A-1042"}</strong>{" "}
+                  {ctx.tBi("دون كشف بياناتك الشخصية.", "without exposing personal identity data.")}
                 </p>
               </div>
             </div>
@@ -8465,15 +10455,17 @@ function renderActiveScreen(ctx) {
             <div className="skill-compare-grid">
               <div className="skill-compare-col">
                 <strong style={{ color: "#1F635D", fontSize: "0.95rem" }}>
-                  ✓ مهارات متوفرة بمستوى كامل ({matchedSkills.length})
+                  ✓ {ctx.tBi(`مهارات متوفرة بمستوى كامل (${matchedSkills.length})`, `Fully Matched Skills (${matchedSkills.length})`)}
                 </strong>
                 <div className="skill-pill-list">
                   {matchedSkills.length === 0 ? (
-                    <span style={{ fontSize: "0.84rem", color: "#64748B" }}>أكمل تقييماً عملياً لإظهار مهاراتك المكتملة هنا.</span>
+                    <span style={{ fontSize: "0.84rem", color: "#64748B" }}>
+                      {ctx.tBi("أكمل تقييماً عملياً لإظهار مهاراتك المكتملة هنا.", "Complete a practical assessment to verify your matched skills here.")}
+                    </span>
                   ) : (
                     matchedSkills.map((r) => (
                       <span key={r.name_ar} className="skill-pill-ok">
-                        ✓ {r.name_ar}
+                        ✓ {ctx.lang === "en" ? (r.name_en || translateStringToEn(r.name_ar)) : r.name_ar}
                       </span>
                     ))
                   )}
@@ -8482,15 +10474,17 @@ function renderActiveScreen(ctx) {
 
               <div className="skill-compare-col missing">
                 <strong style={{ color: "#8E612B", fontSize: "0.95rem" }}>
-                  ⚡ مهارات تحتاج تطويراً ({missingSkills.length})
+                  ⚡ {ctx.tBi(`مهارات تحتاج تطويراً (${missingSkills.length})`, `Skills to Upskill (${missingSkills.length})`)}
                 </strong>
                 <div className="skill-pill-list">
                   {missingSkills.length === 0 ? (
-                    <span style={{ fontSize: "0.84rem", color: "#1F635D", fontWeight: 600 }}>ممتاز! تستوفي جميع المهارات المطلوبة حالياً ✓</span>
+                    <span style={{ fontSize: "0.84rem", color: "#1F635D", fontWeight: 600 }}>
+                      {ctx.tBi("ممتاز! تستوفي جميع المهارات المطلوبة حالياً ✓", "Excellent! You currently meet all required skills ✓")}
+                    </span>
                   ) : (
                     missingSkills.map((r) => (
                       <span key={r.name_ar} className="skill-pill-gap">
-                        + {r.name_ar} ({r.current_level}/{r.req_level})
+                        + {ctx.lang === "en" ? (r.name_en || translateStringToEn(r.name_ar)) : r.name_ar} ({r.current_level}/{r.req_level})
                       </span>
                     ))
                   )}
@@ -8502,7 +10496,7 @@ function renderActiveScreen(ctx) {
                     style={{ marginTop: "0.85rem", padding: "0.4rem 0.9rem", fontSize: "0.82rem" }}
                     onClick={() => setActiveScreen("J7")}
                   >
-                    سد هذه الفجوات عبر المسار التدريبي ←
+                    {ctx.tBi("سد هذه الفجوات عبر المسار التدريبي ←", "Close Gaps via Learning Path →")}
                   </button>
                 )}
               </div>
@@ -8512,17 +10506,24 @@ function renderActiveScreen(ctx) {
               <button
                 className="btn btn-primary"
                 onClick={() => {
-                  ctx.setSyncMessage(`✓ تم إرسال ملفك المهاري برمز المرشح (${ctx.currentUser.alias_code || "#A-1042"}) إلى «${ctx.activeTrack.org}» مع حماية كاملة لخصوصية بياناتك!`);
+                  ctx.setSyncMessage(
+                    ctx.tBi(
+                      `✓ تم إرسال ملفك المهاري برمز المرشح (${ctx.currentUser.alias_code || "#A-1042"}) إلى «${ctx.activeTrack.org}» مع حماية كاملة لخصوصية بياناتك!`,
+                      `✓ Your privacy-protected skills profile (${ctx.currentUser.alias_code || "#A-1042"}) was submitted to "${trackOrgDisplay}"!`
+                    )
+                  );
                   setTimeout(() => ctx.setSyncMessage(""), 5000);
                 }}
               >
-                التقديم للوظيفة وإرسال الملف المهاري ({ctx.currentUser.alias_code || "#A-1042"})
+                {ctx.tBi("التقديم للوظيفة وإرسال الملف المهاري", "Apply & Submit Skills Profile")} ({ctx.currentUser.alias_code || "#A-1042"})
               </button>
               <button
                 className="btn btn-outline"
                 onClick={() => ctx.setAppealStatus("pending")}
               >
-                {ctx.appealStatus ? `حالة الاعتراض: ${ctx.appealStatus} (بانتظار مراجعة بشرية)` : "طلب مراجعة بشرية لنتيجة المطابقة"}
+                {ctx.appealStatus
+                  ? ctx.tBi(`حالة الاعتراض: ${ctx.appealStatus} (بانتظار مراجعة بشرية)`, `Appeal Status: ${ctx.appealStatus} (Pending Human Review)`)
+                  : ctx.tBi("طلب مراجعة بشرية لنتيجة المطابقة", "Request Human Review of Match Score")}
               </button>
             </div>
           </div>
@@ -8542,40 +10543,46 @@ function renderActiveScreen(ctx) {
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #213442 0%, #1F5E5B 100%)", color: "#ffffff", borderBottom: "4px solid #d4af37" }}>
             <span className="badge" style={{ background: "rgba(212,175,55,0.22)", color: "#fde68a", marginBottom: "0.35rem" }}>
-              🪪 المحفظة الرقمية وبطاقة المهارة الموثقة
+              🪪 {ctx.tBi("المحفظة الرقمية وبطاقة المهارة الموثقة", "Digital Portfolio & Verified Skill Card")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.35rem", marginBottom: "0.25rem" }}>
-              شهاداتي وبطاقة المهارة الرقمية — {ctx.currentUser.full_name}
+              {ctx.tBi("شهاداتي وبطاقة المهارة الرقمية", "My Certificates & Digital Skill Card")} — {ctx.currentUser.full_name}
             </h2>
             <p style={{ color: "#e2e8f0", fontSize: "0.88rem" }}>
-              المحفظة الشخصية المعزولة لشهاداتك الرقمية الموثقة برمز QR لإثبات كفاءتك العملية أمام جهات التوظيف دون كشف بياناتك الحساسة.
+              {ctx.tBi(
+                "المحفظة الشخصية المعزولة لشهاداتك الرقمية الموثقة برمز QR لإثبات كفاءتك العملية أمام جهات التوظيف دون كشف بياناتك الحساسة.",
+                "Your isolated digital wallet of QR-verified competency certificates to prove practical proficiency without exposing sensitive data."
+              )}
             </p>
           </div>
           <div className="card">
           <div className="card-header">
-            <h2>بطاقة المهارة الرقمية وشهاداتي الخاصة الموثقة برمز QR ({userCerts.length})</h2>
-            <span className="badge badge-green">كود التحقق النشط: {primaryCert.code}</span>
+            <h2>{ctx.tBi("بطاقة المهارة الرقمية وشهاداتي الخاصة الموثقة برمز QR", "QR-Verified Digital Skill Card & My Certificates")} ({userCerts.length})</h2>
+            <span className="badge badge-green">{ctx.tBi("كود التحقق النشط:", "Active Verify Code:")} {primaryCert.code}</span>
           </div>
           <div className="form-grid" style={{ alignItems: "center" }}>
             <div>
               <h3>{ctx.currentUser.full_name}</h3>
               <p>
-                الرقم الوطني السوداني:{" "}
+                {ctx.tBi("الرقم الوطني السوداني:", "Sudanese National ID:")}{" "}
                 <code dir="ltr"><strong>{ctx.maskNationalId(ctx.currentUser.national_id, ctx.showRawNationalId)}</strong></code>{" "}
                 <button
                   type="button"
                   style={{ fontSize: "0.74rem", border: "none", background: "#e8f3ff", color: "#0a66c2", padding: "2px 8px", borderRadius: "6px", cursor: "pointer", fontWeight: 700 }}
                   onClick={() => ctx.setShowRawNationalId(!ctx.showRawNationalId)}
                 >
-                  {ctx.showRawNationalId ? "إخفاء" : "إظهار"}
+                  {ctx.showRawNationalId ? ctx.tBi("إخفاء", "Hide") : ctx.tBi("إظهار", "Show")}
                 </button>
               </p>
-              <p>رقم الهاتف: <strong dir="ltr">{ctx.currentUser.phone}</strong> • الولاية: <strong>{ctx.currentUser.region}</strong></p>
-              <p>الجامعة / المعهد: <strong>{ctx.selectedInstitution}</strong></p>
-              <p>حالة التوثيق الحيوي: <strong style={{ color: "#057642" }}>✓ وثيقة رسمية مطابقة للاسم + التحقق الحيوي المتسلسل من السمات المرئية</strong></p>
-              <p>كود التحقق العام: <code>{primaryCert.code}</code></p>
+              <p>{ctx.tBi("رقم الهاتف:", "Phone:")} <strong dir="ltr">{ctx.currentUser.phone}</strong> • {ctx.tBi("الولاية:", "State:")} <strong>{ctx.lang === "en" ? translateStringToEn(ctx.currentUser.region) : ctx.currentUser.region}</strong></p>
+              <p>{ctx.tBi("الجامعة / المعهد:", "University / Institute:")} <strong>{typeof window !== "undefined" && typeof window.nsisUniversityLabel === "function" ? window.nsisUniversityLabel(ctx.selectedInstitution, ctx.lang) : ctx.selectedInstitution}</strong></p>
+              <p>{ctx.tBi("حالة التوثيق الحيوي:", "Biometric Status:")} <strong style={{ color: "#057642" }}>{ctx.tBi("✓ وثيقة رسمية مطابقة للاسم + التحقق الحيوي المتسلسل من السمات المرئية", "✓ Official ID Matched + Sequential Live Biometric Verification")}</strong></p>
+              <p>{ctx.tBi("كود التحقق العام:", "Public Verify Code:")} <code>{primaryCert.code}</code></p>
               <p style={{ marginTop: "0.5rem", fontSize: "0.88rem", color: "#475569" }}>
-                تنويه قانوني: هذه البطاقة إثبات كفاءة ومهارة عملية مبنية على التقييم الموضوعي، ولا تُعادل الدرجات الأكاديمية الجامعية.
+                {ctx.tBi(
+                  "تنويه قانوني: هذه البطاقة إثبات كفاءة ومهارة عملية مبنية على التقييم الموضوعي، ولا تُعادل الدرجات الأكاديمية الجامعية.",
+                  "Legal Notice: This digital card attests objective practical competency and does not equate to an academic university degree."
+                )}
               </p>
               <div style={{ marginTop: "1rem", display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
                 <button
@@ -8586,7 +10593,7 @@ function renderActiveScreen(ctx) {
                     setActiveScreen("E5");
                   }}
                 >
-                  تجربة فحص الكود في خدمة التحقق العام من الشهادات
+                  {ctx.tBi("تجربة فحص الكود في خدمة التحقق العام من الشهادات", "Test Code in Public Verification Portal (NSIS Verify)")}
                 </button>
               </div>
             </div>
@@ -8602,18 +10609,20 @@ function renderActiveScreen(ctx) {
             </div>
           </div>
 
-          <h3 style={{ marginTop: "1.25rem", marginBottom: "0.6rem" }}>شهاداتي الرقمية الخاصة بي فقط ({userCerts.length})</h3>
+          <h3 style={{ marginTop: "1.25rem", marginBottom: "0.6rem" }}>
+            {ctx.tBi("شهاداتي الرقمية الخاصة بي فقط", "My Personal Digital Certificates")} ({userCerts.length})
+          </h3>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>كود التحقق (12 محرفاً)</th>
-                  <th>صاحب الشهادة</th>
-                  <th>المهارة الموثقة</th>
-                  <th>المستوى</th>
-                  <th>الجهة المصدرة</th>
-                  <th>التاريخ</th>
-                  <th>إجراء</th>
+                  <th>{ctx.tBi("كود التحقق (12 محرفاً)", "Verify Code (12-char)")}</th>
+                  <th>{ctx.tBi("صاحب الشهادة", "Holder")}</th>
+                  <th>{ctx.tBi("المهارة الموثقة", "Verified Skill")}</th>
+                  <th>{ctx.tBi("المستوى", "Level")}</th>
+                  <th>{ctx.tBi("الجهة المصدرة", "Issuer")}</th>
+                  <th>{ctx.tBi("التاريخ", "Date")}</th>
+                  <th>{ctx.tBi("إجراء", "Action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -8621,7 +10630,7 @@ function renderActiveScreen(ctx) {
                   <tr key={cert.code}>
                     <td><code><strong>{cert.code}</strong></code></td>
                     <td>{cert.holder_name || cert.holder}</td>
-                    <td>{cert.skill_name || cert.skill}</td>
+                    <td>{ctx.lang === "en" ? translateStringToEn(cert.skill_name || cert.skill) : (cert.skill_name || cert.skill)}</td>
                     <td>{cert.level}</td>
                     <td>{cert.issuer}</td>
                     <td>{cert.issued_at}</td>
@@ -8635,7 +10644,7 @@ function renderActiveScreen(ctx) {
                           setActiveScreen("E5");
                         }}
                       >
-                        فحص الشهادة
+                        {ctx.tBi("فحص الشهادة", "Verify")}
                       </button>
                     </td>
                   </tr>
@@ -8658,41 +10667,41 @@ function renderActiveScreen(ctx) {
         <div>
           <div className="saas-page-header">
             <div>
-              <h2>الحساب والخصوصية والقنوات البديلة</h2>
-              <p>تحكم هادئ في بياناتك المحمية وضوابط الأمان وقنوات USSD / SMS.</p>
+              <h2>{ctx.tBi("الحساب والخصوصية والقنوات البديلة", "Account, Privacy & Alternative Channels")}</h2>
+              <p>{ctx.tBi("تحكم هادئ في بياناتك المحمية وضوابط الأمان وقنوات USSD / SMS.", "Manage your protected identity controls, privacy consents, and USSD / SMS channels.")}</p>
             </div>
-            <span className="badge badge-green">حماية البيانات نشطة ✓</span>
+            <span className="badge badge-green">{ctx.tBi("حماية البيانات نشطة ✓", "Data Protection Active ✓")}</span>
           </div>
 
           <div className="settings-shell-2col">
-            <aside className="settings-nav-rail" aria-label="أقسام الحساب">
+            <aside className="settings-nav-rail" aria-label={ctx.tBi("أقسام الحساب", "Account Settings Sections")}>
               <button
                 type="button"
                 className={`settings-nav-btn ${activeSettingsTab === "overview" ? "active" : ""}`}
                 onClick={() => ctx.setJ10Tab("overview")}
               >
-                👤 نظرة عامة على الحساب
+                👤 {ctx.tBi("نظرة عامة على الحساب", "Account Overview")}
               </button>
               <button
                 type="button"
                 className={`settings-nav-btn ${activeSettingsTab === "privacy" ? "active" : ""}`}
                 onClick={() => ctx.setJ10Tab("privacy")}
               >
-                🛡️ الخصوصية والمطابقة العادلة بالمهارات
+                🛡️ {ctx.tBi("الخصوصية والمطابقة العادلة بالمهارات", "Privacy & Fair Skill Matching")}
               </button>
               <button
                 type="button"
                 className={`settings-nav-btn ${activeSettingsTab === "channels" ? "active" : ""}`}
                 onClick={() => ctx.setJ10Tab("channels")}
               >
-                📱 قنوات USSD و SMS
+                📱 {ctx.tBi("قنوات USSD و SMS", "USSD & SMS Channels")}
               </button>
               <button
                 type="button"
                 className={`settings-nav-btn ${activeSettingsTab === "account" ? "active" : ""}`}
                 onClick={() => ctx.setJ10Tab("account")}
               >
-                ⚙️ الموافقات وإدارة الحساب
+                ⚙️ {ctx.tBi("الموافقات وإدارة الحساب", "Consents & Account Management")}
               </button>
             </aside>
 
@@ -8704,30 +10713,33 @@ function renderActiveScreen(ctx) {
                     <div>
                       <h3 style={{ margin: "0 0 2px", color: "#223340", fontSize: "1.15rem" }}>{ctx.currentUser.full_name}</h3>
                       <div style={{ fontSize: "0.85rem", color: "#5B6B78" }}>
-                        اسم المستخدم: <code dir="ltr">{ctx.currentUser.username || ctx.currentUser.phone}</code> • الولاية: <strong>{ctx.currentUser.region}</strong>
+                        {ctx.tBi("اسم المستخدم:", "Username:")} <code dir="ltr">{ctx.currentUser.username || ctx.currentUser.phone}</code> • {ctx.tBi("الولاية:", "State:")} <strong>{ctx.lang === "en" ? translateStringToEn(ctx.currentUser.region) : ctx.currentUser.region}</strong>
                       </div>
                       <div style={{ marginTop: "6px", display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                        <span className="badge badge-navy">رمز المرشح: {ctx.currentUser.alias_code || "#A-1042"}</span>
-                        <span className="badge badge-green">الرقم الوطني (مخفي جزئياً): <code dir="ltr">{ctx.maskNationalId(ctx.currentUser.national_id, false)}</code></span>
+                        <span className="badge badge-navy">{ctx.tBi("رمز المرشح:", "Candidate Alias:")} {ctx.currentUser.alias_code || "#A-1042"}</span>
+                        <span className="badge badge-green">{ctx.tBi("الرقم الوطني (مخفي جزئياً):", "National ID (Masked):")} <code dir="ltr">{ctx.maskNationalId(ctx.currentUser.national_id, false)}</code></span>
                       </div>
                     </div>
                   </div>
 
                   <div className="settings-callout-box">
                     <strong style={{ color: "#8E612B", display: "block", marginBottom: "4px" }}>
-                      كيف تحمي المنصة هويتك؟
+                      {ctx.tBi("كيف تحمي المنصة هويتك؟", "How Does NSIS Protect Your Identity?")}
                     </strong>
                     <p style={{ fontSize: "0.86rem", color: "#526370", margin: 0, lineHeight: 1.65 }}>
-                      لا يظهر رقمك الوطني أو صور التحقق البيومترية لأي شركة عند التقديم؛ تُعرض مهاراتك فقط تحت رمز المرشح الخاص بك حتى توافق صراحةً على المقابلة.
+                      {ctx.tBi(
+                        "لا يظهر رقمك الوطني أو صور التحقق البيومترية لأي شركة عند التقديم؛ تُعرض مهاراتك فقط تحت رمز المرشح الخاص بك حتى توافق صراحةً على المقابلة.",
+                        "Your National ID and biometric captures are never revealed to employers; only your verified skills appear under your candidate alias until you grant explicit interview consent."
+                      )}
                     </p>
                   </div>
 
                   <div style={{ marginTop: "1rem", display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
                     <button type="button" className="btn btn-primary" onClick={() => ctx.setJ10Tab("privacy")}>
-                      تخصيص ضوابط الخصوصية ←
+                      {ctx.tBi("تخصيص ضوابط الخصوصية ←", "Customize Privacy Controls →")}
                     </button>
                     <button type="button" className="btn btn-outline" onClick={() => setActiveScreen("J2")}>
-                      تحديث الملف المهاري
+                      {ctx.tBi("تحديث الملف المهاري", "Update Skills Profile")}
                     </button>
                   </div>
                 </div>
@@ -8884,13 +10896,23 @@ function renderActiveScreen(ctx) {
                     <p style={{ fontSize: "0.83rem", color: "#7F1D1D", marginBottom: "0.75rem" }}>
                       يؤدي حذف الحساب إلى إتلاف الوثائق والنسخ البيومترية فوراً دون إمكانية التراجع.
                     </p>
-                    <button
-                      className="btn btn-outline"
-                      style={{ color: "#B91C1C", borderColor: "#B91C1C", background: "#FFFFFF" }}
-                      onClick={() => ctx.handleDeleteAccount(ctx.currentUser.phone)}
-                    >
-                      🗑️ حذف حسابي نهائياً ({ctx.currentUser.full_name})
-                    </button>
+                      <button
+                        className="btn btn-outline"
+                        style={{ color: "#B91C1C", borderColor: "#B91C1C", background: "#FFFFFF" }}
+                        onClick={() =>
+                          ctx.requestDelete({
+                            itemName: ctx.currentUser.full_name || ctx.currentUser.phone,
+                            itemType: ctx.tBi("الحساب الشخصي", "User Account"),
+                            message: ctx.tBi(
+                              `هل أنت متأكد من حذف حساب «${ctx.currentUser.full_name}» نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
+                              `Are you sure you want to permanently delete account "${ctx.currentUser.full_name}"? This action cannot be undone.`
+                            ),
+                            onConfirm: () => ctx.handleDeleteAccount(ctx.currentUser.phone),
+                          })
+                        }
+                      >
+                        🗑️ {ctx.tBi("حذف حسابي نهائياً", "Permanently Delete My Account")} ({ctx.currentUser.full_name})
+                      </button>
                   </div>
                 </div>
               )}
@@ -9056,81 +11078,139 @@ function renderActiveScreen(ctx) {
     }
 
     // -----------------------------------------------------------------------
-    // دليل المعاهد والجامعات وجميع الدورات التدريبية المتاحة للتقديم الحر (J12)
-    // يتيح للباحث تصفح جميع المعاهد والجامعات والتقديم لأي دورة يختارها حتى لو لم تكن ضمن توصيات الذكاء الاصطناعي
+    // دليل المعاهد والجامعات والدورات التدريبية المتخصصة للتقديم الحر (J12)
+    // يتيح للباحث تصفح الجامعات والمعاهد والتقديم على الدورات المرتبطة بتخصصه النشط أو الدورات الوطنية
     // -----------------------------------------------------------------------
     case "J12": {
+      const specMetaLabel = ctx.activeDomainSpecMeta
+        ? (ctx.lang === "en" ? ctx.activeDomainSpecMeta.name_en : ctx.activeDomainSpecMeta.name_ar)
+        : "";
+      const domainCourses = Array.isArray(ctx.domainCoursesList) ? ctx.domainCoursesList : [];
+      const fallbackCourses = (ctx.trainingProgramsList || []).map((p) => ({
+        id: p.id,
+        title_ar: p.title,
+        title_en: p.title_en || translateStringToEn(p.title),
+        provider_ar: p.provider,
+        provider_en: p.provider_en || translateStringToEn(p.provider),
+        skill_ar: p.skill_name || p.target_skill,
+        skill_en: p.skill_name_en || translateStringToEn(p.skill_name || p.target_skill),
+        target_level: p.target_level || 4,
+        duration_ar: p.duration || "30 ساعة",
+        duration_en: p.duration_en || translateStringToEn(p.duration || "30 ساعة"),
+        state_ar: p.region || "الخرطوم",
+        state_en: p.region_en || translateStringToEn(p.region || "الخرطوم"),
+      }));
+      const displayedCourses = domainCourses.length > 0 ? domainCourses : fallbackCourses;
+
+      const baseInsts = Array.isArray(ctx.catalogUniversities) && ctx.catalogUniversities.length > 0
+        ? ctx.catalogUniversities.map((u) => ({
+            id: u.id,
+            name: u.name_ar || u.name,
+            name_en: u.name_en || translateStringToEn(u.name_ar || u.name),
+            state: u.state || u.state_ar || "الخرطوم",
+            state_en: u.state_en || translateStringToEn(u.state || "الخرطوم"),
+            type: u.type_ar || u.type || "جامعة معتمدة",
+            type_en: u.type_en || translateStringToEn(u.type_ar || u.type || "جامعة معتمدة"),
+          }))
+        : (ctx.institutionsList || []).map((i) => ({
+            ...i,
+            name_en: i.name_en || translateStringToEn(i.name),
+            state_en: i.state_en || translateStringToEn(i.state),
+            type_en: i.type_en || translateStringToEn(i.type),
+          }));
+
       const filteredInsts =
         ctx.instDirectoryFilter === "all"
-          ? ctx.institutionsList
-          : ctx.institutionsList.filter((i) => i.state === ctx.instDirectoryFilter);
+          ? baseInsts
+          : baseInsts.filter((i) => i.state === ctx.instDirectoryFilter);
 
       return (
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #0f172a 0%, #0b2948 60%, #1F635D 100%)", color: "#ffffff", borderBottom: "4px solid #3B6E8C" }}>
             <span className="badge" style={{ background: "rgba(6,182,212,0.22)", color: "#67e8f9", marginBottom: "0.4rem" }}>
-              🎓 الدليل المفتوح للمعاهد والجامعات والدورات التدريبية
+              🎓 {ctx.tBi("الدليل المفتوح للمعاهد والجامعات والدورات التدريبية", "Open Directory of Universities, Institutes & Training Courses")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.35rem", marginBottom: "0.3rem" }}>
-              تصفح ملفات الجامعات والمعاهد السودانية وقدّم على أي دورة تدريبية ترغب بها
+              {ctx.tBi(
+                `تصفح الجامعات والمعاهد وقدّم على دورات تخصص (${specMetaLabel})`,
+                `Browse Universities & Apply for ${specMetaLabel} Training Courses`
+              )}
             </h2>
             <p style={{ color: "#e2e8f0", fontSize: "0.88rem", lineHeight: 1.7 }}>
-              بالإضافة إلى الدورات التي يرشحها لك الذكاء الاصطناعي لسد الفجوة، يمكنك هنا استكشاف كافة المعاهد ومراكز التدريب المهني والجامعات السودانية، والاطلاع على نبذة عن كل جهة، والتسجيل الحر في أي دورة تدريبية لتطوير مهاراتك.
+              {ctx.tBi(
+                "بالإضافة إلى الدورات الموصى بها لسد الفجوة، يمكنك هنا استكشاف الجامعات ومراكز التدريب السودانية المعتمدة والتسجيل المباشر في الدورات التخصصية.",
+                "Explore accredited Sudanese universities and vocational training centers, and enroll directly in specialized courses aligned with your active domain."
+              )}
             </p>
           </div>
 
-          {/* 1) جميع البرامج والدورات التدريبية المتاحة للتسجيل المباشر */}
+          {/* 1) الدورات التدريبية التخصصية المفتوحة للتسجيل المباشر */}
           <div className="card">
             <div className="card-header">
               <div>
-                <h3>📚 جميع البرامج والدورات التدريبية المفتوحة للتقديم المباشر ({ctx.trainingProgramsList.length} دورة)</h3>
+                <h3>
+                  📚 {ctx.tBi(
+                    `البرامج والدورات التدريبية لتخصص «${specMetaLabel}» (${displayedCourses.length})`,
+                    `Open Training Programs for "${specMetaLabel}" (${displayedCourses.length})`
+                  )}
+                </h3>
                 <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                  يمكنك الالتحاق بأي دورة تدريبية أدناه بغض النظر عن مسارك الحالي لإضافة مهارة جديدة موثقة إلى ملفك:
+                  {ctx.tBi(
+                    "يمكنك الالتحاق بأي دورة أدناه لإضافة مهارة موثقة ومطابقة لتخصصك في ملفك:",
+                    "Enroll in any domain-matched course below to add a verified skill to your profile:"
+                  )}
                 </p>
               </div>
-              <span className="badge badge-green">تسجيل مفتوح لجميع الباحثين</span>
+              <span className="badge badge-green">{ctx.tBi("تسجيل مفتوح لجميع الباحثين", "Open Enrollment")}</span>
             </div>
 
             <div className="form-grid">
-              {ctx.trainingProgramsList.map((prog) => {
+              {displayedCourses.map((prog) => {
+                const targetSkAr = prog.skill_ar || prog.skill_name || prog.target_skill || "";
+                const targetSkDisplay = ctx.lang === "en" ? (prog.skill_en || translateStringToEn(targetSkAr)) : targetSkAr;
+                const progTitle = ctx.lang === "en" ? (prog.title_en || translateStringToEn(prog.title_ar || prog.title)) : (prog.title_ar || prog.title);
+                const progProvider = ctx.lang === "en" ? (prog.provider_en || translateStringToEn(prog.provider_ar || prog.provider)) : (prog.provider_ar || prog.provider);
+                const progRegion = ctx.lang === "en" ? (prog.state_en || translateStringToEn(prog.state_ar || prog.region || "الخرطوم")) : (prog.state_ar || prog.region || "الخرطوم");
+                const progDur = ctx.lang === "en" ? (prog.duration_en || translateStringToEn(prog.duration_ar || prog.duration || "30 ساعة")) : (prog.duration_ar || prog.duration || "30 ساعة");
+                const tLevel = prog.target_level || 4;
                 const alreadyCertified = ctx.skills.some(
-                  (s) => s.name_ar === (prog.skill_name || prog.target_skill) && s.level >= prog.target_level
+                  (s) => s.name_ar === targetSkAr && s.level >= tLevel
                 );
                 return (
-                  <div key={prog.id} className="card" style={{ marginBottom: 0, borderTop: "4px solid #1F635D", background: "#f8fafc" }}>
+                  <div key={prog.id || progTitle} className="card" style={{ marginBottom: 0, borderTop: "4px solid #1F635D", background: "#f8fafc" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
-                      <h4 style={{ fontSize: "0.98rem", color: "#0f172a" }}>{prog.title}</h4>
-                      <span className="badge badge-navy">📍 {prog.region || "الخرطوم"}</span>
+                      <h4 style={{ fontSize: "0.98rem", color: "#0f172a" }}>{progTitle}</h4>
+                      <span className="badge badge-navy">📍 {progRegion}</span>
                     </div>
                     <p style={{ fontSize: "0.83rem", color: "#475569", margin: "0.35rem 0" }}>
-                      <strong>الجهة التدريبية:</strong> {prog.provider}
+                      <strong>{ctx.tBi("الجهة التدريبية:", "Training Provider:")}</strong> {progProvider}
                     </p>
                     <p style={{ fontSize: "0.82rem", color: "#334155", marginBottom: "0.65rem" }}>
-                      المهارة المكتسبة: <strong>{prog.skill_name || prog.target_skill}</strong> (المستوى الممنوح: <strong>{prog.target_level}/5</strong> • المدة: <strong>{prog.duration || "30 ساعة"}</strong>)
+                      {ctx.tBi("المهارة المكتسبة:", "Target Skill:")} <strong>{targetSkDisplay}</strong> ({ctx.tBi("المستوى:", "Level:")} <strong>{tLevel}/5</strong> • {ctx.tBi("المدة:", "Duration:")} <strong>{progDur}</strong>)
                     </p>
                     <button
                       type="button"
                       className={`btn ${alreadyCertified ? "btn-outline" : "btn-primary"}`}
                       style={{ width: "100%", minHeight: "38px", fontSize: "0.82rem" }}
                       onClick={() => {
-                        const targetSk = prog.skill_name || prog.target_skill;
-                        const exists = ctx.skills.some((s) => s.name_ar === targetSk);
+                        const exists = ctx.skills.some((s) => s.name_ar === targetSkAr);
                         if (exists) {
                           ctx.setSkills(
                             ctx.skills.map((s) =>
-                              s.name_ar === targetSk
-                                ? { ...s, level: Math.max(s.level, prog.target_level), source: "certified", verification_status: "شهادة مركز تدريب ✓" }
+                              s.name_ar === targetSkAr
+                                ? { ...s, level: Math.max(s.level, tLevel), source: "certified", verification_status: "شهادة مركز تدريب ✓" }
                                 : s
                             )
                           );
-                        } else {
+                        } else if (targetSkAr) {
                           ctx.setSkills([
                             ...ctx.skills,
                             {
                               id: `sk-${Date.now()}`,
-                              name_ar: targetSk,
-                              category: "تطوير مهني",
-                              level: prog.target_level,
+                              name_ar: targetSkAr,
+                              name_en: prog.skill_en || translateStringToEn(targetSkAr),
+                              category: specMetaLabel || "تطوير مهني",
+                              level: tLevel,
                               years: 1,
                               source: "certified",
                               verification_status: "شهادة مركز تدريب ✓",
@@ -9138,11 +11218,18 @@ function renderActiveScreen(ctx) {
                             },
                           ]);
                         }
-                        ctx.setSyncMessage(`🎓 تم تسجيلك في دورة «${prog.title}» لدى «${prog.provider}» وإضافة مهارة «${targetSk}» إلى ملفك!`);
-                        setTimeout(() => setSyncMessage(""), 5000);
+                        ctx.setSyncMessage(
+                          ctx.tBi(
+                            `🎓 تم تسجيلك في دورة «${prog.title_ar || prog.title}» لدى «${prog.provider_ar || prog.provider}» وإضافة مهارة «${targetSkAr}» إلى ملفك!`,
+                            `🎓 Enrolled in "${progTitle}" at "${progProvider}" and added "${targetSkDisplay}" to your profile!`
+                          )
+                        );
+                        setTimeout(() => ctx.setSyncMessage(""), 5000);
                       }}
                     >
-                      {alreadyCertified ? "✓ ملتحق وموثق في ملفك (تحديث الشهادة)" : "+ التقديم والالتحاق بهذه الدورة الآن"}
+                      {alreadyCertified
+                        ? ctx.tBi("✓ ملتحق وموثق في ملفك (تحديث الشهادة)", "✓ Enrolled & Verified (Refresh Certificate)")
+                        : ctx.tBi("+ التقديم والالتحاق بهذه الدورة الآن", "+ Apply & Enroll in This Course")}
                     </button>
                   </div>
                 );
@@ -9154,9 +11241,17 @@ function renderActiveScreen(ctx) {
           <div className="card">
             <div className="card-header">
               <div>
-                <h3>🏛️ الملفات التعريفية للجامعات والكليات التقنية ومعاهد التدريب المهني السودانية ({filteredInsts.length} مؤسسة)</h3>
+                <h3>
+                  🏛️ {ctx.tBi(
+                    `الملفات التعريفية للجامعات والكليات التقنية ومعاهد التدريب المهني السودانية (${filteredInsts.length} مؤسسة)`,
+                    `Accredited Sudanese Universities, Technical Colleges & Vocational Institutes (${filteredInsts.length})`
+                  )}
+                </h3>
                 <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                  تعرف على الجامعات والمعاهد المعتمدة في جميع ولايات السودان الـ 18 ومجالاتها الأكاديمية والتدريبية:
+                  {ctx.tBi(
+                    "تعرف على الجامعات والمعاهد المعتمدة في ولايات السودان ومجالاتها الأكاديمية والتدريبية:",
+                    "Explore accredited universities and institutes across Sudan's 18 states and their academic & vocational programs:"
+                  )}
                 </p>
               </div>
               <select
@@ -9165,28 +11260,36 @@ function renderActiveScreen(ctx) {
                 value={ctx.instDirectoryFilter}
                 onChange={(e) => ctx.setInstDirectoryFilter(e.target.value)}
               >
-                <option value="all">جميع ولايات السودان (18 ولاية)</option>
+                <option value="all">{ctx.tBi("جميع ولايات السودان (18 ولاية)", "All Sudan States (18 States)")}</option>
                 {SUDAN_STATES_18.map((st) => (
-                  <option key={st} value={st}>{st}</option>
+                  <option key={st} value={st}>{ctx.lang === "en" ? translateStringToEn(st) : st}</option>
                 ))}
               </select>
             </div>
 
             <div className="form-grid">
-              {filteredInsts.map((inst) => (
-                <div key={inst.id} style={{ padding: "0.95rem", borderRadius: "10px", background: "#f8fafc", border: "1px solid #cbd5e1" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.4rem", marginBottom: "0.3rem" }}>
-                    <strong style={{ color: "#0f172a", fontSize: "0.92rem" }}>🏛️ {inst.name}</strong>
-                    <span className="badge badge-green">معتمد ✓</span>
+              {filteredInsts.map((inst) => {
+                const instName = ctx.lang === "en" ? (inst.name_en || translateStringToEn(inst.name)) : inst.name;
+                const instState = ctx.lang === "en" ? (inst.state_en || translateStringToEn(inst.state)) : inst.state;
+                const instType = ctx.lang === "en" ? (inst.type_en || translateStringToEn(inst.type)) : inst.type;
+                return (
+                  <div key={inst.id} style={{ padding: "0.95rem", borderRadius: "10px", background: "#f8fafc", border: "1px solid #cbd5e1" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.4rem", marginBottom: "0.3rem" }}>
+                      <strong style={{ color: "#0f172a", fontSize: "0.92rem" }}>🏛️ {instName}</strong>
+                      <span className="badge badge-green">{ctx.tBi("معتمد ✓", "Accredited ✓")}</span>
+                    </div>
+                    <div style={{ fontSize: "0.78rem", color: "#1F635D", fontWeight: 700, marginBottom: "0.3rem" }}>
+                      📍 {ctx.tBi(`ولاية ${instState}`, `${instState} State`)} • {instType}
+                    </div>
+                    <p style={{ fontSize: "0.8rem", color: "#475569", lineHeight: 1.55 }}>
+                      {ctx.tBi(
+                        `مؤسسة تعليمية وتدريبية وطنية معتمدة في ولاية ${inst.state} تقدم برامج التأهيل الأكاديمي والمهني وتصدر شهادات مهارة رقمية موثقة عبر المنصة.`,
+                        `Accredited national educational & training institution in ${instState} State offering academic and vocational qualification programs and issuing verified digital skill certificates.`
+                      )}
+                    </p>
                   </div>
-                  <div style={{ fontSize: "0.78rem", color: "#1F635D", fontWeight: 700, marginBottom: "0.3rem" }}>
-                    📍 ولاية {inst.state} • {inst.type}
-                  </div>
-                  <p style={{ fontSize: "0.8rem", color: "#475569", lineHeight: 1.55 }}>
-                    مؤسسة تعليمية وتدريبية وطنية معتمدة في ولاية {inst.state} تقدم برامج التأهيل الأكاديمي والمهني وتصدر شهادات مهارة رقمية موثقة عبر المنصة.
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
@@ -9350,7 +11453,13 @@ function renderActiveScreen(ctx) {
                     <button
                       type="button"
                       style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontWeight: 800 }}
-                      onClick={() => ctx.setCompanyTechStack(ctx.companyTechStack.filter((i) => i.id !== ts.id))}
+                      onClick={() =>
+                        ctx.requestDelete({
+                          itemName: ts.name,
+                          itemType: ctx.tBi("أداة تقنية", "Tech Stack Item"),
+                          onConfirm: () => ctx.setCompanyTechStack(ctx.companyTechStack.filter((i) => i.id !== ts.id)),
+                        })
+                      }
                     >
                       ✕
                     </button>
@@ -9396,7 +11505,13 @@ function renderActiveScreen(ctx) {
                     <button
                       type="button"
                       style={{ border: "none", background: "none", color: "#dc2626", cursor: "pointer", fontWeight: 800 }}
-                      onClick={() => ctx.setCompanyEmergingSkills(ctx.companyEmergingSkills.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        ctx.requestDelete({
+                          itemName: sk,
+                          itemType: ctx.tBi("مهارة مطلوبة", "Emerging Skill"),
+                          onConfirm: () => ctx.setCompanyEmergingSkills(ctx.companyEmergingSkills.filter((_, i) => i !== idx)),
+                        })
+                      }
                     >
                       ✕
                     </button>
@@ -9531,9 +11646,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteVacancy(v.id)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: v.title,
+                              itemType: ctx.tBi("شاغر وظيفي", "Job Vacancy"),
+                              onConfirm: () => ctx.handleDeleteVacancy(v.id),
+                            })
+                          }
                         >
-                          حذف الشاغر 🗑️
+                          {ctx.tBi("حذف الشاغر 🗑️", "Delete Vacancy 🗑️")}
                         </button>
                       </td>
                     </tr>
@@ -9766,9 +11887,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteVacancy(v.id)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: v.title,
+                              itemType: ctx.tBi("شاغر وظيفي", "Job Vacancy"),
+                              onConfirm: () => ctx.handleDeleteVacancy(v.id),
+                            })
+                          }
                         >
-                          حذف 🗑️
+                          {ctx.tBi("حذف 🗑️", "Delete 🗑️")}
                         </button>
                       </td>
                     </tr>
@@ -9865,22 +11992,28 @@ function renderActiveScreen(ctx) {
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #213442 0%, #1F5E5B 100%)", color: "#ffffff", borderBottom: "4px solid #3B6E8C" }}>
             <span className="badge" style={{ background: "rgba(6,182,212,0.22)", color: "#67e8f9", marginBottom: "0.35rem" }}>
-              🔍 البوابة الوطنية للتحقق الفوري من الشهادات
+              🔍 {ctx.tBi("البوابة الوطنية للتحقق الفوري من الشهادات", "National Instant Certificate Verification Portal")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.35rem", marginBottom: "0.25rem" }}>
-              خدمة التحقق العام من الشهادات الرقمية (NSIS Verify)
+              {ctx.tBi("خدمة التحقق العام من الشهادات الرقمية (NSIS Verify)", "Public Digital Certificate Verification (NSIS Verify)")}
             </h2>
             <p style={{ color: "#e2e8f0", fontSize: "0.88rem" }}>
-              خدمة عامة فورية تُمكّن جهات العمل والمؤسسات من التحقق من أصالة وسريان شهادات المهارة الرقمية الصادرة عبر المنصة باستخدام كود التحقق.
+              {ctx.tBi(
+                "خدمة عامة فورية تُمكّن جهات العمل والمؤسسات من التحقق من أصالة وسريان شهادات المهارة الرقمية الصادرة عبر المنصة باستخدام كود التحقق.",
+                "Instant public verification service enabling employers and institutions to validate authenticity and validity of NSIS digital skill certificates via QR/code."
+              )}
             </p>
           </div>
           <div className="card">
           <div className="card-header">
-            <h2>خدمة التحقق العام الفوري من صحة شهادات المهارة الرقمية (NSIS Verify)</h2>
-            <span className="badge badge-green">عدد الشهادات السارية بالنظام: {ctx.certificatesList.length}</span>
+            <h2>{ctx.tBi("خدمة التحقق العام الفوري من صحة شهادات المهارة الرقمية (NSIS Verify)", "NSIS Public Digital Certificate Verification")}</h2>
+            <span className="badge badge-green">{ctx.tBi("عدد الشهادات السارية بالنظام:", "Active Registry Certificates:")} {ctx.certificatesList.length}</span>
           </div>
           <p style={{ fontSize: "0.86rem", color: "#64748b", marginBottom: "0.75rem" }}>
-            تتيح هذه الخدمة العامة للشركات والدوائر الحكومية التحقق الفوري من صحة أي شهادة مهارة صادرة عن منصة NSIS دون الحاجة لكشف الرقم الوطني أو البيانات البيومترية السرية لصاحب الشهادة:
+            {ctx.tBi(
+              "تتيح هذه الخدمة العامة للشركات والدوائر الحكومية التحقق الفوري من صحة أي شهادة مهارة صادرة عن منصة NSIS دون الحاجة لكشف الرقم الوطني أو البيانات البيومترية السرية لصاحب الشهادة:",
+              "Employers and agencies can instantly verify any NSIS skill certificate without exposing the holder's National ID or biometric records:"
+            )}
           </p>
           <div style={{ display: "flex", gap: "0.75rem", marginBottom: "1rem", flexWrap: "wrap" }}>
             <input
@@ -9888,7 +12021,7 @@ function renderActiveScreen(ctx) {
               style={{ flex: 1, minWidth: "240px" }}
               value={ctx.verifyCodeInput}
               onChange={(e) => ctx.setVerifyCodeInput(e.target.value)}
-              placeholder="أدخل كود الشهادة المكون من 12 محرفاً (مثال: SDN8842K91QP)"
+              placeholder={ctx.tBi("أدخل كود الشهادة المكون من 12 محرفاً (مثال: SDN8842K91QP)", "Enter 12-char certificate code (e.g., SDN8842K91QP)")}
               dir="ltr"
             />
             <button
@@ -9904,12 +12037,12 @@ function renderActiveScreen(ctx) {
                 ctx.appendAuditLog("VERIFY_CERTIFICATE", `Code:${codeClean}`, "فحص شهادة مهارة عبر بوابة التحقق العام");
               }}
             >
-              تحقق الآن من السجل الوطني
+              {ctx.tBi("تحقق الآن من السجل الوطني", "Verify Against National Registry")}
             </button>
           </div>
 
           <div style={{ marginBottom: "1rem", fontSize: "0.82rem", color: "#475569" }}>
-            <strong>الأكواد الفعالة حالياً في النظام للتجربة:</strong>{" "}
+            <strong>{ctx.tBi("الأكواد الفعالة حالياً في النظام للتجربة:", "Sample Active Codes to Test:")}</strong>{" "}
             {ctx.certificatesList.map((c) => (
               <span
                 key={c.code}
@@ -9920,7 +12053,7 @@ function renderActiveScreen(ctx) {
                   color: "#0a66c2",
                   padding: "2px 8px",
                   borderRadius: "6px",
-                  marginLeft: "0.4rem",
+                  marginInlineStart: "0.4rem",
                   cursor: "pointer",
                   fontWeight: 700,
                 }}
@@ -9932,17 +12065,17 @@ function renderActiveScreen(ctx) {
 
           {ctx.verifyResult && ctx.verifyResult.valid && (
             <div className="card" style={{ background: "#dcfce7", borderColor: "#15803d" }}>
-              <h3 style={{ color: "#15803d" }}>✓ شهادة مهارة رقمية صحيحة وسارية المفعول في السجل الوطني (NSIS)</h3>
-              <p>كود التحقق: <code><strong>{ctx.verifyResult.code}</strong></code> • تاريخ الإصدار: <strong>{ctx.verifyResult.issued_at}</strong></p>
-              <p>صاحب الشهادة: <strong>{ctx.verifyResult.holder_name || ctx.verifyResult.holder}</strong> • المهارة: <strong>{ctx.verifyResult.skill_name || ctx.verifyResult.skill} (المستوى {ctx.verifyResult.level})</strong></p>
-              <p>الجهة المصدرة المعتمدة: <strong>{ctx.verifyResult.issuer}</strong></p>
+              <h3 style={{ color: "#15803d" }}>{ctx.tBi("✓ شهادة مهارة رقمية صحيحة وسارية المفعول في السجل الوطني (NSIS)", "✓ Valid & Active Digital Skill Certificate in National Registry (NSIS)")}</h3>
+              <p>{ctx.tBi("كود التحقق:", "Verification Code:")} <code><strong>{ctx.verifyResult.code}</strong></code> • {ctx.tBi("تاريخ الإصدار:", "Issued:")} <strong>{ctx.verifyResult.issued_at}</strong></p>
+              <p>{ctx.tBi("صاحب الشهادة:", "Holder:")} <strong>{ctx.verifyResult.holder_name || ctx.verifyResult.holder}</strong> • {ctx.tBi("المهارة:", "Skill:")} <strong>{ctx.lang === "en" ? translateStringToEn(ctx.verifyResult.skill_name || ctx.verifyResult.skill) : (ctx.verifyResult.skill_name || ctx.verifyResult.skill)} ({ctx.tBi("المستوى", "Level")} {ctx.verifyResult.level})</strong></p>
+              <p>{ctx.tBi("الجهة المصدرة المعتمدة:", "Accredited Issuer:")} <strong>{ctx.verifyResult.issuer}</strong></p>
             </div>
           )}
 
           {ctx.verifyResult && !ctx.verifyResult.valid && (
             <div className="card" style={{ background: "#fee2e2", borderColor: "#ef4444" }}>
-              <h3 style={{ color: "#b91c1c" }}>❌ الشهادة غير موجودة أو تم إلغاؤها من السجل الوطني</h3>
-              <p>لم يتم العثور على أي شهادة سارية بالكود <code>{ctx.verifyResult.code}</code>.</p>
+              <h3 style={{ color: "#b91c1c" }}>{ctx.tBi("❌ الشهادة غير موجودة أو تم إلغاؤها من السجل الوطني", "❌ Certificate Not Found or Revoked in National Registry")}</h3>
+              <p>{ctx.tBi("لم يتم العثور على أي شهادة سارية بالكود", "No active certificate found for code")} <code>{ctx.verifyResult.code}</code>.</p>
             </div>
           )}
           </div>
@@ -10099,9 +12232,15 @@ function renderActiveScreen(ctx) {
                           <button
                             className="btn btn-outline"
                             style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                            onClick={() => ctx.handleDeleteProgram(p.id)}
+                            onClick={() =>
+                              ctx.requestDelete({
+                                itemName: p.title,
+                                itemType: ctx.tBi("برنامج تدريبي", "Training Program"),
+                                onConfirm: () => ctx.handleDeleteProgram(p.id),
+                              })
+                            }
                           >
-                            حذف البرنامج 🗑️
+                            {ctx.tBi("حذف البرنامج 🗑️", "Delete Program 🗑️")}
                           </button>
                         </td>
                       </tr>
@@ -10317,9 +12456,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteCertificate(cert.id || cert.code)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: `${cert.code} — ${cert.holder_name || cert.holder}`,
+                              itemType: ctx.tBi("شهادة رقمية", "Digital Certificate"),
+                              onConfirm: () => ctx.handleDeleteCertificate(cert.id || cert.code),
+                            })
+                          }
                         >
-                          إلغاء / حذف الشهادة 🗑️
+                          {ctx.tBi("إلغاء / حذف الشهادة 🗑️", "Revoke / Delete Certificate 🗑️")}
                         </button>
                       </td>
                     </tr>
@@ -10814,9 +12959,15 @@ function renderActiveScreen(ctx) {
                           <button
                             className="btn btn-outline"
                             style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                            onClick={() => ctx.handleDeleteAttestation(att.id)}
+                            onClick={() =>
+                              ctx.requestDelete({
+                                itemName: att.skill || att.holder || att.id,
+                                itemType: ctx.tBi("طلب تزكية", "Attestation Record"),
+                                onConfirm: () => ctx.handleDeleteAttestation(att.id),
+                              })
+                            }
                           >
-                            حذف 🗑️
+                            {ctx.tBi("حذف 🗑️", "Delete 🗑️")}
                           </button>
                         </td>
                       </tr>
@@ -10969,9 +13120,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteInstitution(inst.id)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: inst.name,
+                              itemType: ctx.tBi("مؤسسة تعليمية", "Institution"),
+                              onConfirm: () => ctx.handleDeleteInstitution(inst.id),
+                            })
+                          }
                         >
-                          حذف 🗑️
+                          {ctx.tBi("حذف 🗑️", "Delete 🗑️")}
                         </button>
                       </td>
                     </tr>
@@ -11034,9 +13191,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteAccount(acc.phone)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: acc.full_name || acc.phone,
+                              itemType: ctx.tBi("حساب مستخدم", "User Account"),
+                              onConfirm: () => ctx.handleDeleteAccount(acc.phone),
+                            })
+                          }
                         >
-                          حذف الحساب 🗑️
+                          {ctx.tBi("حذف الحساب 🗑️", "Delete Account 🗑️")}
                         </button>
                       </td>
                     </tr>
@@ -11205,9 +13368,15 @@ function renderActiveScreen(ctx) {
                         <button
                           className="btn btn-outline"
                           style={{ minHeight: "30px", padding: "0.2rem 0.6rem", fontSize: "0.75rem", color: "#dc2626", borderColor: "#fca5a5" }}
-                          onClick={() => ctx.handleDeleteCatalogSkill(cs.id)}
+                          onClick={() =>
+                            ctx.requestDelete({
+                              itemName: cs.name_ar || cs.id,
+                              itemType: ctx.tBi("مهارة معيارية", "Catalog Skill"),
+                              onConfirm: () => ctx.handleDeleteCatalogSkill(cs.id),
+                            })
+                          }
                         >
-                          حذف 🗑️
+                          {ctx.tBi("حذف 🗑️", "Delete 🗑️")}
                         </button>
                       </td>
                     </tr>

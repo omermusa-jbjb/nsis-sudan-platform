@@ -26,6 +26,8 @@ class TrainingProgram(models.Model):
         db_column="center_id",
     )
     title = models.CharField(max_length=180)
+    title_en = models.CharField(max_length=180, blank=True, default="")
+    specialization = models.CharField(max_length=60, blank=True, default="", db_index=True)
     duration_weeks = models.PositiveSmallIntegerField(default=2)
     duration_hours = models.PositiveSmallIntegerField(default=12)
     mode = models.CharField(max_length=16, choices=MODE_CHOICES, default="onsite")

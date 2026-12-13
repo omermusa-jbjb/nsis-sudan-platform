@@ -83,19 +83,24 @@ def generate_jwt_pair(user: User) -> dict:
             full_name = role_titles.get(user.role, user.phone)
         cache.set(fn_cache_key, full_name, timeout=60)
 
+    user_payload = {
+        "id": str(user.id),
+        "phone": user.phone,
+        "full_name": full_name,
+        "role": user.role,
+        "is_verified": user.is_verified,
+        "verification_method": user.verification_method,
+        "region": user.region,
+    }
+    if user.role == "jobseeker" and hasattr(user, "jobseeker_profile"):
+        user_payload["university"] = user.jobseeker_profile.university
+        user_payload["specialization"] = user.jobseeker_profile.specialization
+
     return {
         "access": access_token,
         "refresh": refresh_token,
         "expires_in": getattr(settings, "JWT_ACCESS_TTL_MINUTES", 15) * 60,
-        "user": {
-            "id": str(user.id),
-            "phone": user.phone,
-            "full_name": full_name,
-            "role": user.role,
-            "is_verified": user.is_verified,
-            "verification_method": user.verification_method,
-            "region": user.region,
-        },
+        "user": user_payload,
     }
 
 

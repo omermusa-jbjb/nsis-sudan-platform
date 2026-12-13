@@ -42,13 +42,17 @@ class VacancyListCreateView(APIView):
     def get(self, request):
         region = request.query_params.get("region", "")
         sector = request.query_params.get("sector", "")
+        spec = (request.query_params.get("specialization") or request.query_params.get("domain") or "").strip()
+        all_flag = request.query_params.get("all", "0").strip().lower() in ("1", "true", "yes")
         # Only the owning employer (for their own vacancies) or admin can query non-open (draft/closed) vacancies
         if request.user.role in ("employer", "admin"):
             vac_status = request.query_params.get("status", "open")
         else:
             vac_status = "open"
-        role_scope = f"employer_{request.user.id}" if request.user.role == "employer" else f"role_{request.user.role}"
-        cache_key = f"nsp_vacancies_list_{role_scope}_{vac_status}_{region}_{sector}"
+        js = getattr(request.user, "jobseeker_profile", None)
+        user_spec = js.specialization if js else ""
+        role_scope = f"employer_{request.user.id}" if request.user.role == "employer" else f"role_{request.user.role}_{user_spec}"
+        cache_key = f"nsp_vacancies_list_{role_scope}_{vac_status}_{region}_{sector}_{spec}_{all_flag}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
@@ -67,6 +71,8 @@ class VacancyListCreateView(APIView):
             qs = qs.filter(region=region)
         if sector:
             qs = qs.filter(sector=sector)
+        if spec and spec != "all":
+            qs = qs.filter(specialization=spec)
 
         results = [
             {
@@ -74,15 +80,23 @@ class VacancyListCreateView(APIView):
                 "employer_id": str(v.employer_id),
                 "employer_name": v.employer.org_name,
                 "title": v.title,
+                "title_ar": v.title,
+                "title_en": v.title_en or v.title,
                 "description": v.description,
+                "description_ar": v.description,
+                "description_en": v.description_en or v.description,
                 "region": v.region,
                 "sector": v.sector,
+                "specialization": v.specialization,
+                "domain": v.specialization,
+                "matches_specialization": bool(user_spec and v.specialization == user_spec),
                 "status": v.status,
                 "published_at": v.published_at.isoformat(),
                 "required_skills": [
                     {
                         "skill_id": str(r.skill_id),
                         "skill_name_ar": r.skill.name_ar,
+                        "skill_name_en": r.skill.name_en,
                         "required_level": r.required_level,
                         "weight": float(r.weight),
                         "is_mandatory": r.is_mandatory,
@@ -92,6 +106,8 @@ class VacancyListCreateView(APIView):
             }
             for v in qs
         ]
+        if user_spec and not spec and not all_flag:
+            results.sort(key=lambda item: not item["matches_specialization"])
         payload = {"results": results}
         cache.set(cache_key, payload, timeout=60)
         return Response(payload, status=status.HTTP_200_OK)
@@ -146,9 +162,12 @@ class VacancyListCreateView(APIView):
         vacancy = JobVacancy.objects.create(
             employer=emp,
             title=data["title"],
+            title_en=data.get("title_en", ""),
             description=data.get("description", ""),
+            description_en=data.get("description_en", ""),
             region=data.get("region", emp.region if emp else "الخرطوم"),
             sector=data.get("sector", emp.sector if emp else "عام"),
+            specialization=data.get("specialization", ""),
             status=data.get("status", "open"),
         )
 
@@ -180,6 +199,40 @@ class VacancyListCreateView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class VacancyDetailView(APIView):
+    """
+    DELETE /api/v1/vacancies/{id} & /api/v1/jobs/{id}
+    Allows the owning approved Employer or Admin to delete a vacancy cleanly.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk):
+        vacancy = get_object_or_404(JobVacancy.objects.select_related("employer"), id=pk)
+        emp = getattr(request.user, "employer_profile", None)
+        if request.user.role != "admin" and (not emp or vacancy.employer_id != emp.id):
+            return Response(
+                {
+                    "code": "FORBIDDEN",
+                    "message": "غير مصرح لك بحذف وظيفة لا تتبع لمنشأتك (Object-Level RBAC).",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        vac_id = str(vacancy.id)
+        vac_title = vacancy.title
+        vacancy.delete()
+        cache.clear()
+        record_audit_log(
+            actor=request.user,
+            action="VACANCY_DELETED",
+            target_type="JobVacancy",
+            target_id=vac_id,
+            details={"title": vac_title},
+            request=request,
+        )
+        return Response({"status": "deleted", "id": vac_id}, status=status.HTTP_200_OK)
 
 
 def _compute_all_matches_for_vacancy(vacancy: JobVacancy):

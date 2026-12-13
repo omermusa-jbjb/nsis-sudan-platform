@@ -26,9 +26,12 @@ class JobVacancy(models.Model):
         db_column="employer_id",
     )
     title = models.CharField(max_length=180)
+    title_en = models.CharField(max_length=180, blank=True, default="")
     description = models.TextField(blank=True, default="")
+    description_en = models.TextField(blank=True, default="")
     region = models.CharField(max_length=80, default="الخرطوم")
     sector = models.CharField(max_length=80)
+    specialization = models.CharField(max_length=60, blank=True, default="", db_index=True)
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default="open")
     published_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(null=True, blank=True)

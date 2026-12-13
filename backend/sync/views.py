@@ -273,9 +273,11 @@ class SyncBootstrapView(APIView):
         skills = [
             {
                 "id": str(s.id),
+                "code": s.code,
                 "name_ar": s.name_ar,
                 "name_en": s.name_en,
                 "category": s.category,
+                "specialization": s.specialization,
                 "is_informal": s.is_informal,
             }
             for s in Skill.objects.all()
@@ -285,7 +287,12 @@ class SyncBootstrapView(APIView):
                 "id": str(a.id),
                 "skill_id": str(a.skill_id),
                 "skill_name_ar": a.skill.name_ar,
-                "title": a.title,
+                "skill_name_en": a.skill.name_en,
+                "specialization": a.specialization or a.skill.specialization,
+                "is_attestation": a.is_attestation,
+                "title": a.title_ar or a.title,
+                "title_ar": a.title_ar or a.title,
+                "title_en": a.title_en or a.title,
                 "type": a.type,
                 "duration_min": a.duration_min,
                 "pass_mark": float(a.pass_mark),
@@ -298,9 +305,12 @@ class SyncBootstrapView(APIView):
             {
                 "id": str(v.id),
                 "title": v.title,
+                "title_ar": v.title,
+                "title_en": v.title_en or v.title,
                 "employer_name": v.employer.org_name,
                 "region": v.region,
                 "sector": v.sector,
+                "specialization": v.specialization,
                 "required_skills": _serialize_vacancy_requirements(v),
             }
             for v in JobVacancy.objects.filter(status="open")

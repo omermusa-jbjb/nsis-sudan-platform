@@ -41,6 +41,7 @@ from assessments.models import (  # noqa: E402
     JobSeeker_Skill,
     Skill,
 )
+from core.seeding import seed_all_domains  # noqa: E402
 from jobs.models import JobVacancy, JobVacancy_Skill  # noqa: E402
 from jobs.views import _compute_all_matches_for_vacancy  # noqa: E402
 from training.models import (  # noqa: E402
@@ -110,30 +111,69 @@ def seed_all():
     # 2. National Skills Catalog (Formal & Informal craft skills)
     s_elec, _ = Skill.objects.update_or_create(
         name_ar="الصيانة الكهربائية",
-        defaults={"name_en": "Electrical Maintenance", "category": "الكهرباء والمياه", "is_informal": True, "description": "تركيب وصيانة لوحات التوزيع والتمديدات الكهربائية"},
+        defaults={
+            "code": "ee_maintenance",
+            "name_en": "Electrical Maintenance",
+            "category": "الكهرباء والمياه",
+            "specialization": "electrical_engineering",
+            "is_informal": True,
+            "description": "تركيب وصيانة لوحات التوزيع والتمديدات الكهربائية",
+        },
     )
     s_blueprint, _ = Skill.objects.update_or_create(
         name_ar="قراءة المخططات الفنية",
-        defaults={"name_en": "Technical Blueprint Reading", "category": "الهندسة", "is_informal": False, "description": "قراءة المخططات الهندسية والدوائر الكهربائية"},
+        defaults={
+            "code": "ee_blueprints",
+            "name_en": "Technical Blueprint Reading",
+            "category": "الهندسة",
+            "specialization": "electrical_engineering",
+            "is_informal": False,
+            "description": "قراءة المخططات الهندسية والدوائر الكهربائية",
+        },
     )
     s_safety, _ = Skill.objects.update_or_create(
         name_ar="السلامة المهنية",
-        defaults={"name_en": "Occupational Safety", "category": "السلامة", "is_informal": False, "description": "إجراءات العزل والسلامة في مواقع العمل"},
+        defaults={
+            "code": "ee_safety",
+            "name_en": "Occupational Safety",
+            "category": "السلامة",
+            "specialization": "electrical_engineering",
+            "is_informal": False,
+            "description": "إجراءات العزل والسلامة في مواقع العمل",
+        },
     )
     s_plumbing, _ = Skill.objects.update_or_create(
         name_ar="السباكة والتمديدات",
-        defaults={"name_en": "Plumbing & Piping", "category": "البناء والتشييد", "is_informal": True, "description": "تمديد وصيانة شبكات المياه والصرف"},
+        defaults={
+            "code": "vc_plumbing",
+            "name_en": "Plumbing & Piping",
+            "category": "البناء والتشييد",
+            "specialization": "vocational_crafts",
+            "is_informal": True,
+            "description": "تمديد وصيانة شبكات المياه والصرف",
+        },
     )
     s_welding, _ = Skill.objects.update_or_create(
         name_ar="اللحام وتشكيل المعادن",
-        defaults={"name_en": "Welding & Metalwork", "category": "الصناعة والحرف", "is_informal": True, "description": "لحام الهياكل المعدنية والأنابيب"},
+        defaults={
+            "code": "vc_welding",
+            "name_en": "Welding & Metalwork",
+            "category": "الصناعة والحرف",
+            "specialization": "vocational_crafts",
+            "is_informal": True,
+            "description": "لحام الهياكل المعدنية والأنابيب",
+        },
     )
 
-    # 3. Three Assessment tracks (FR-01: practical, quiz, project)
+    # 3. Three Assessment tracks (FR-01: practical, quiz, project) — kept first for DTM test ordering
     a_prac, _ = Assessment.objects.update_or_create(
         skill=s_elec,
         title="تقييم الأداء العملي: صيانة لوحات التوزيع وعزل الجهد",
         defaults={
+            "title_ar": "تقييم الأداء العملي: صيانة لوحات التوزيع وعزل الجهد",
+            "title_en": "Practical Assessment: Distribution Board Maintenance & LOTO Isolation",
+            "specialization": "electrical_engineering",
+            "is_attestation": False,
             "type": "practical",
             "duration_min": 15,
             "pass_mark": Decimal("60.00"),
@@ -141,17 +181,25 @@ def seed_all():
             "is_published": True,
             "content": {
                 "instructions": "أجب عن مواقف المحاكاة العملية التالية:",
+                "instructions_ar": "أجب عن مواقف المحاكاة العملية التالية:",
+                "instructions_en": "Answer the following practical electrical scenarios:",
                 "questions": [
                     {
                         "id": "1",
                         "prompt": "عند العمل على لوحة كهربائية، ما الخطوة الأولى الواجب اتخاذها قبل البدء؟",
+                        "prompt_ar": "عند العمل على لوحة كهربائية، ما الخطوة الأولى الواجب اتخاذها قبل البدء؟",
+                        "prompt_en": "When working on an electrical panel, what is the first mandatory step?",
                         "options": ["a) ارتداء القفازات فقط", "b) فصل التيار وتأكيد انعدام الجهد", "c) الاستعانة بزميل"],
+                        "options_ar": ["a) ارتداء القفازات فقط", "b) فصل التيار وتأكيد انعدام الجهد", "c) الاستعانة بزميل"],
+                        "options_en": ["a) Wearing gloves only", "b) Isolate power and verify zero voltage", "c) Calling a colleague"],
                         "correct_option": "b",
                         "weight": 50,
                     },
                     {
                         "id": "2",
                         "prompt": "اشرح خطوات فحص العزل للوحة التوزيع",
+                        "prompt_ar": "اشرح خطوات فحص العزل للوحة التوزيع",
+                        "prompt_en": "Explain the insulation testing steps for a distribution board",
                         "rubric_keywords": ["فصل التيار", "جهاز الميغر"],
                         "weight": 50,
                     },
@@ -163,6 +211,10 @@ def seed_all():
         skill=s_blueprint,
         title="اختبار تطبيقي: قراءة المخططات والرموز الكهربائية",
         defaults={
+            "title_ar": "اختبار تطبيقي: قراءة المخططات والرموز الكهربائية",
+            "title_en": "Applied Quiz: Electrical Blueprints & Symbols",
+            "specialization": "electrical_engineering",
+            "is_attestation": True,
             "type": "quiz",
             "duration_min": 20,
             "pass_mark": Decimal("65.00"),
@@ -179,6 +231,10 @@ def seed_all():
         skill=s_plumbing,
         title="مشروع ميداني: تمديد واختبار ضغط شبكة مياه",
         defaults={
+            "title_ar": "مشروع ميداني: تمديد واختبار ضغط شبكة مياه",
+            "title_en": "Field Project: Water Network Piping & Pressure Test",
+            "specialization": "vocational_crafts",
+            "is_attestation": False,
             "type": "project",
             "duration_min": 30,
             "pass_mark": Decimal("70.00"),
@@ -204,7 +260,14 @@ def seed_all():
         prog, _ = TrainingProgram.objects.update_or_create(
             center=center,
             title=title,
-            defaults={"duration_weeks": weeks, "duration_hours": weeks * 6, "mode": mode, "region": reg, "is_active": True},
+            defaults={
+                "specialization": sk.specialization,
+                "duration_weeks": weeks,
+                "duration_hours": weeks * 6,
+                "mode": mode,
+                "region": reg,
+                "is_active": True,
+            },
         )
         TrainingProgram_Skill.objects.update_or_create(
             program=prog, skill=sk, defaults={"level_gained": lvl}
@@ -227,6 +290,8 @@ def seed_all():
             "years_experience": 3,
             "is_displaced": "true",
             "internet_access": "intermittent",
+            "university": "sust",
+            "specialization": "electrical_engineering",
         },
     )
     for p in ("matching", "training", "analytics"):
@@ -273,7 +338,15 @@ def seed_all():
         )
         js_x, _ = JobSeeker.objects.update_or_create(
             user=u,
-            defaults={"full_name": name, "birth_year": "1997", "gender": gnd, "years_experience": exp, "is_displaced": disp},
+            defaults={
+                "full_name": name,
+                "birth_year": "1997",
+                "gender": gnd,
+                "years_experience": exp,
+                "is_displaced": disp,
+                "university": "uofk",
+                "specialization": "electrical_engineering",
+            },
         )
         Consent.objects.get_or_create(user=u, purpose="matching", revoked_at=None)
         JobSeeker_Skill.objects.update_or_create(jobseeker=js_x, skill=s_elec, defaults={"level": l1, "source": "assessed", "verification_status": "assessed"})
@@ -285,9 +358,12 @@ def seed_all():
         employer=employer,
         title="فني صيانة كهربائية",
         defaults={
+            "title_en": "Electrical Maintenance Technician",
             "description": "صيانة لوحات التوزيع وقراءة المخططات الكهربائية مع الالتزام بمعايير السلامة المهنية.",
+            "description_en": "Maintain distribution boards, read electrical blueprints, and enforce occupational safety.",
             "region": "الخرطوم",
             "sector": "الكهرباء والمياه",
+            "specialization": "electrical_engineering",
             "status": "open",
         },
     )
@@ -301,6 +377,11 @@ def seed_all():
         vacancy=vacancy, skill=s_safety, defaults={"required_level": 2, "weight": Decimal("0.20"), "is_mandatory": False}
     )
 
+    seed_all_domains(
+        employer=employer,
+        center=center,
+        skip_assessment_titles={"تقييم الأداء العملي: صيانة لوحات التوزيع وعزل الجهد"},
+    )
     _compute_all_matches_for_vacancy(vacancy)
     run_in_memory_fairness_audit(audit_period="2026-Q4")
     print("MVP seed completed successfully! Users:", User.objects.count(), "Skills:", Skill.objects.count())

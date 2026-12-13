@@ -54,8 +54,21 @@ def score_assessment_submission(assessment: Assessment, submitted_answers: dict)
 
         item_ratio = Decimal("0.00")
         if correct_ans is not None:
-            # Multiple-choice or simulation decision step
-            if str(user_ans).strip().lower() == str(correct_ans).strip().lower():
+            # Multiple-choice or simulation decision step (supports key 'b', 'b) ...', or full AR/EN option text)
+            norm_user = str(user_ans or "").strip().lower()
+            norm_correct = str(correct_ans).strip().lower()
+            matched_mcq = bool(norm_user) and (norm_user == norm_correct)
+            if not matched_mcq and norm_user and len(norm_correct) == 1 and norm_correct in ("a", "b", "c", "d"):
+                opt_idx = ord(norm_correct) - ord("a")
+                if norm_user.startswith(f"{norm_correct})") or norm_user.startswith(f"{norm_correct}."):
+                    matched_mcq = True
+                else:
+                    for opt_list_key in ("options", "options_ar", "options_en"):
+                        opt_list = q.get(opt_list_key) or []
+                        if 0 <= opt_idx < len(opt_list) and norm_user == str(opt_list[opt_idx]).strip().lower():
+                            matched_mcq = True
+                            break
+            if matched_mcq:
                 item_ratio = Decimal("1.00")
         elif rubric_criteria and isinstance(user_ans, str):
             # Practical / Project rubric keyword evaluation
@@ -68,14 +81,22 @@ def score_assessment_submission(assessment: Assessment, submitted_answers: dict)
 
         earned = weight * item_ratio
         earned_weight += earned
+        prompt_ar = q.get("prompt_ar") or q.get("prompt", "")
+        prompt_en = q.get("prompt_en") or prompt_ar
+        expl_ar = q.get("explanation_ar") or q.get("explanation", "")
+        expl_en = q.get("explanation_en") or expl_ar
         feedback_items.append(
             {
                 "question_id": qid,
-                "prompt": q.get("prompt", ""),
+                "prompt": prompt_ar,
+                "prompt_ar": prompt_ar,
+                "prompt_en": prompt_en,
                 "is_correct": item_ratio >= Decimal("0.60"),
                 "earned_points": float(round(earned, 2)),
                 "max_points": float(weight),
-                "explanation": q.get("explanation", ""),
+                "explanation": expl_ar,
+                "explanation_ar": expl_ar,
+                "explanation_en": expl_en,
             }
         )
 
@@ -101,21 +122,44 @@ def score_assessment_submission(assessment: Assessment, submitted_answers: dict)
 
 
 def sanitize_assessment_content_for_client(content: dict) -> dict:
-    """Strip answer keys (`correct_option`, `rubric_keywords`) before sending assessment package to client."""
+    """Strip answer keys (`correct_option`, `rubric_keywords`, `explanation*`) before sending assessment package to client."""
     questions = content.get("questions", [])
     clean_questions = []
     for idx, q in enumerate(questions):
+        prompt_ar = q.get("prompt_ar") or q.get("prompt", "")
+        prompt_en = q.get("prompt_en") or prompt_ar
+        opts_ar = q.get("options_ar") or q.get("options", [])
+        opts_en = q.get("options_en") or opts_ar
+        bilingual_opts = []
+        for i in range(max(len(opts_ar), len(opts_en))):
+            key = chr(ord("a") + i)
+            bilingual_opts.append(
+                {
+                    "key": key,
+                    "label_ar": opts_ar[i] if i < len(opts_ar) else "",
+                    "label_en": opts_en[i] if i < len(opts_en) else "",
+                }
+            )
         clean_questions.append(
             {
                 "id": str(q.get("id", idx + 1)),
-                "prompt": q.get("prompt", ""),
-                "options": q.get("options", []),
+                "prompt": prompt_ar,
+                "prompt_ar": prompt_ar,
+                "prompt_en": prompt_en,
+                "options": opts_ar,
+                "options_ar": opts_ar,
+                "options_en": opts_en,
+                "options_bilingual": bilingual_opts,
                 "type": q.get("type", "mcq"),
                 "weight": q.get("weight", 1.0),
             }
         )
+    instr_ar = content.get("instructions_ar") or content.get("instructions", "أجب عن المهام العملية التالية بدقة.")
+    instr_en = content.get("instructions_en") or "Answer the following practical tasks accurately."
     return {
-        "instructions": content.get("instructions", "أجب عن المهام العملية التالية بدقة."),
+        "instructions": instr_ar,
+        "instructions_ar": instr_ar,
+        "instructions_en": instr_en,
         "questions": clean_questions,
     }
 
@@ -123,9 +167,8 @@ def sanitize_assessment_content_for_client(content: dict) -> dict:
 class SkillCatalogView(APIView):
     """
     GET /api/v1/skills
-    Public/Authenticated National Skills Catalog supporting Arabic search (`q`),
-    category filter (`category`), and informal craft skills filter (`is_informal`).
-    Uses Redis/LocMem cache for sub-10ms response times.
+    Public/Authenticated National Skills Catalog supporting Arabic/English search (`q`),
+    domain `specialization` filter, `category`, and `is_informal`.
     """
 
     permission_classes = [AllowAny]
@@ -134,12 +177,29 @@ class SkillCatalogView(APIView):
         q = request.query_params.get("q", "").strip()
         category = request.query_params.get("category", "").strip()
         is_informal = request.query_params.get("is_informal", "")
-        cache_key = f"nsp_skills_catalog_{q}_{category}_{is_informal}"
+        all_flag = request.query_params.get("all", "0").strip().lower() in ("1", "true", "yes")
+        spec = (request.query_params.get("specialization") or request.query_params.get("domain") or "").strip()
+
+        js = getattr(request.user, "jobseeker_profile", None) if getattr(request.user, "is_authenticated", False) else None
+        effective_spec = ""
+        if spec and spec != "all":
+            effective_spec = spec
+        elif not all_flag and js and js.specialization:
+            effective_spec = f"auto:{js.specialization}"
+
+        cache_key = f"nsp_skills_catalog_{q}_{category}_{is_informal}_{effective_spec}_{all_flag}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
 
         qs = Skill.objects.select_related("parent").order_by("category", "name_ar")
+
+        if spec and spec != "all":
+            qs = qs.filter(specialization=spec)
+        elif effective_spec.startswith("auto:"):
+            auto_spec = effective_spec.split(":", 1)[1]
+            if Skill.objects.filter(specialization=auto_spec).exists():
+                qs = qs.filter(specialization=auto_spec)
 
         if q:
             qs = qs.filter(name_ar__icontains=q) | qs.filter(name_en__icontains=q)
@@ -151,9 +211,12 @@ class SkillCatalogView(APIView):
         results = [
             {
                 "id": str(s.id),
+                "code": s.code,
                 "name_ar": s.name_ar,
                 "name_en": s.name_en,
                 "category": s.category,
+                "specialization": s.specialization,
+                "domain": s.specialization,
                 "parent_id": str(s.parent_id) if s.parent_id else None,
                 "is_informal": s.is_informal,
                 "description": s.description,
@@ -190,8 +253,11 @@ class MeSkillsView(APIView):
             {
                 "id": str(item.id),
                 "skill_id": str(item.skill_id),
+                "skill_code": item.skill.code,
                 "skill_name_ar": item.skill.name_ar,
+                "skill_name_en": item.skill.name_en,
                 "category": item.skill.category,
+                "specialization": item.skill.specialization,
                 "is_informal": item.skill.is_informal,
                 "level": item.level,
                 "years": item.years,
@@ -305,7 +371,7 @@ class MeSkillsView(APIView):
             status=status.HTTP_201_CREATED,
         )
 
-    def delete(self, request):
+    def delete(self, request, pk=None):
         js = getattr(request.user, "jobseeker_profile", None)
         if not js:
             return Response(
@@ -313,7 +379,7 @@ class MeSkillsView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        item_id = request.data.get("id") or request.query_params.get("id")
+        item_id = pk or request.data.get("id") or request.query_params.get("id")
         skill_id = request.data.get("skill_id") or request.query_params.get("skill_id")
         if item_id:
             target = get_object_or_404(JobSeeker_Skill, id=item_id)
@@ -342,8 +408,9 @@ class MeSkillsView(APIView):
 
 class AssessmentListView(APIView):
     """
-    UC-03 & Table 5.13: GET /api/v1/assessments
-    List published assessments (optionally filtered by `skill_id` or `type`).
+    UC-03 & Table 5.13: GET /api/v1/assessments/?specialization=<code>&all=<0|1>
+    Defaults to authenticated JobSeeker's `specialization` unless `all=1` or an explicit `specialization` is passed.
+    Never exposes `correct_option` or grading answer keys.
     """
 
     permission_classes = [IsAuthenticated]
@@ -352,18 +419,38 @@ class AssessmentListView(APIView):
         qs = Assessment.objects.filter(is_published=True).select_related("skill")
         skill_id = request.query_params.get("skill_id")
         assess_type = request.query_params.get("type")
+        all_flag = request.query_params.get("all", "0").strip().lower() in ("1", "true", "yes")
+        spec_param = (request.query_params.get("specialization") or request.query_params.get("domain") or "").strip()
+        is_attest = request.query_params.get("is_attestation")
+
+        if spec_param and spec_param != "all":
+            qs = qs.filter(specialization=spec_param)
+        elif not all_flag:
+            js = getattr(request.user, "jobseeker_profile", None)
+            if js and js.specialization:
+                qs = qs.filter(specialization=js.specialization)
+
         if skill_id:
             qs = qs.filter(skill_id=skill_id)
         if assess_type:
             qs = qs.filter(type=assess_type)
+        if is_attest in ("true", "1", "false", "0"):
+            qs = qs.filter(is_attestation=(is_attest in ("true", "1")))
 
         results = [
             {
                 "id": str(a.id),
                 "skill_id": str(a.skill_id),
+                "skill_code": a.skill.code,
                 "skill_name_ar": a.skill.name_ar,
+                "skill_name_en": a.skill.name_en,
                 "is_informal_skill": a.skill.is_informal,
-                "title": a.title,
+                "specialization": a.specialization or a.skill.specialization,
+                "domain": a.specialization or a.skill.specialization,
+                "is_attestation": a.is_attestation,
+                "title": a.title_ar or a.title,
+                "title_ar": a.title_ar or a.title,
+                "title_en": a.title_en or a.title,
                 "type": a.type,
                 "duration_min": a.duration_min,
                 "pass_mark": float(a.pass_mark),
@@ -447,7 +534,12 @@ class StartAssessmentAttemptView(APIView):
                 "assessment_id": str(assessment.id),
                 "skill_id": str(assessment.skill_id),
                 "skill_name_ar": assessment.skill.name_ar,
-                "title": assessment.title,
+                "skill_name_en": assessment.skill.name_en,
+                "specialization": assessment.specialization or assessment.skill.specialization,
+                "is_attestation": assessment.is_attestation,
+                "title": assessment.title_ar or assessment.title,
+                "title_ar": assessment.title_ar or assessment.title,
+                "title_en": assessment.title_en or assessment.title,
                 "type": assessment.type,
                 "duration_min": assessment.duration_min,
                 "pass_mark": float(assessment.pass_mark),

@@ -44,8 +44,12 @@ class TrainingProgramListCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        role_scope = f"trainer_{request.user.id}" if request.user.role == "trainer" else f"role_{request.user.role}"
-        cache_key = f"nsp_programs_list_{role_scope}"
+        spec = (request.query_params.get("specialization") or request.query_params.get("domain") or "").strip()
+        all_flag = request.query_params.get("all", "0").strip().lower() in ("1", "true", "yes")
+        js = getattr(request.user, "jobseeker_profile", None)
+        user_spec = js.specialization if js else ""
+        role_scope = f"trainer_{request.user.id}" if request.user.role == "trainer" else f"role_{request.user.role}_{user_spec}"
+        cache_key = f"nsp_programs_list_{role_scope}_{spec}_{all_flag}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached, status=status.HTTP_200_OK)
@@ -58,6 +62,8 @@ class TrainingProgramListCreateView(APIView):
         # Multi-tenant competitive privacy: a training center only views its own published programs
         if request.user.role == "trainer":
             qs = qs.filter(center__user=request.user)
+        if spec and spec != "all":
+            qs = qs.filter(specialization=spec)
         results = [
             {
                 "id": str(p.id),
@@ -65,6 +71,11 @@ class TrainingProgramListCreateView(APIView):
                 "center_name": p.center.name,
                 "accreditation_no": p.center.accreditation_no,
                 "title": p.title,
+                "title_ar": p.title,
+                "title_en": p.title_en or p.title,
+                "specialization": p.specialization,
+                "domain": p.specialization,
+                "matches_specialization": bool(user_spec and p.specialization == user_spec),
                 "duration_weeks": p.duration_weeks,
                 "duration_hours": p.duration_hours,
                 "mode": p.mode,
@@ -74,6 +85,7 @@ class TrainingProgramListCreateView(APIView):
                     {
                         "skill_id": str(ps.skill_id),
                         "skill_name_ar": ps.skill.name_ar,
+                        "skill_name_en": ps.skill.name_en,
                         "level_gained": ps.level_gained,
                     }
                     for ps in p.program_skills.all()
@@ -81,6 +93,8 @@ class TrainingProgramListCreateView(APIView):
             }
             for p in qs
         ]
+        if user_spec and not spec and not all_flag:
+            results.sort(key=lambda item: not item["matches_specialization"])
         payload = {"results": results}
         cache.set(cache_key, payload, timeout=60)
         return Response(payload, status=status.HTTP_200_OK)
@@ -108,6 +122,8 @@ class TrainingProgramListCreateView(APIView):
         program = TrainingProgram.objects.create(
             center=tc,
             title=data["title"],
+            title_en=data.get("title_en", ""),
+            specialization=data.get("specialization", ""),
             duration_weeks=int(data.get("duration_weeks", 2)),
             duration_hours=int(data.get("duration_hours", 12)),
             mode=data.get("mode", "onsite"),
@@ -137,6 +153,40 @@ class TrainingProgramListCreateView(APIView):
             {"id": str(program.id), "title": program.title, "mode": program.mode},
             status=status.HTTP_201_CREATED,
         )
+
+
+class TrainingProgramDetailView(APIView):
+    """
+    DELETE /api/v1/programs/{id} & /api/v1/training/courses/{id}
+    Allows the owning TrainingCenter or Admin to delete/deactivate a training program cleanly.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk):
+        program = get_object_or_404(TrainingProgram.objects.select_related("center"), id=pk)
+        tc = getattr(request.user, "training_center_profile", None)
+        if request.user.role != "admin" and (not tc or program.center_id != tc.id):
+            return Response(
+                {
+                    "code": "FORBIDDEN",
+                    "message": "غير مصرح لك بحذف برنامج تدريبي لا يتبع لمركزك (Object-Level RBAC).",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        prog_id = str(program.id)
+        prog_title = program.title
+        program.delete()
+        cache.clear()
+        record_audit_log(
+            actor=request.user,
+            action="TRAINING_PROGRAM_DELETED",
+            target_type="TrainingProgram",
+            target_id=prog_id,
+            details={"title": prog_title},
+            request=request,
+        )
+        return Response({"status": "deleted", "id": prog_id}, status=status.HTTP_200_OK)
 
 
 class IssueCertificateView(APIView):

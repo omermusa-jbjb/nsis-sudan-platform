@@ -93,7 +93,7 @@ def compute_gov_dashboard_aggregates(region_filter: str = "", sector_filter: str
     for sec, st in sector_stats.items():
         count_u = len(st["users"])
         avg_g = round(sum(st["gaps"]) / len(st["gaps"]), 1) if st["gaps"] else 28.5
-        suppressed = enforce_k_anonymity and (0 < count_u < min_cell_size)
+        suppressed = enforce_k_anonymity and (count_u < min_cell_size)
         by_sector.append(
             {
                 "sector": sec,
@@ -113,7 +113,7 @@ def compute_gov_dashboard_aggregates(region_filter: str = "", sector_filter: str
     for reg, st in region_stats.items():
         count_u = len(st["users"])
         avg_g = round(sum(st["gaps"]) / len(st["gaps"]), 1) if st["gaps"] else 31.0
-        suppressed = enforce_k_anonymity and (0 < count_u < min_cell_size)
+        suppressed = enforce_k_anonymity and (count_u < min_cell_size)
         by_region.append(
             {
                 "region": reg,

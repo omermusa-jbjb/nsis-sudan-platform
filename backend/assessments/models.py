@@ -17,9 +17,11 @@ class Skill(models.Model):
     """
 
     id = models.UUIDField(primary_key=True, default=uuid7, editable=False)
+    code = models.CharField(max_length=80, blank=True, default="", db_index=True)
     name_ar = models.CharField(max_length=140, db_index=True)
     name_en = models.CharField(max_length=140, blank=True, default="")
     category = models.CharField(max_length=80, db_index=True)
+    specialization = models.CharField(max_length=60, blank=True, default="", db_index=True)
     parent = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
@@ -120,6 +122,10 @@ class Assessment(models.Model):
         db_column="skill_id",
     )
     title = models.CharField(max_length=180)
+    title_ar = models.CharField(max_length=180, blank=True, default="")
+    title_en = models.CharField(max_length=180, blank=True, default="")
+    specialization = models.CharField(max_length=60, blank=True, default="", db_index=True)
+    is_attestation = models.BooleanField(default=False)
     type = models.CharField(max_length=20, choices=TYPE_CHOICES, default="practical")
     duration_min = models.PositiveSmallIntegerField(default=15)
     pass_mark = models.DecimalField(max_digits=5, decimal_places=2, default=60.00)
