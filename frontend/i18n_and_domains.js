@@ -3783,7 +3783,7 @@
         pillars: [
           {
             icon: "🎯",
-            title: "تقييم متخصص لكل مجال (10 تخصصات وطنية)",
+            title: "تقييم متخصص لكل مجال مهني وأكاديمي",
             body: "عند اختيار جامعتك وتخصصك (مثل علوم الحاسوب، الهندسة الكهربائية، التمريض، أو الحرف المهنية)، تتكيّف المنصة تلقائياً لتعرض لك مهارات واختبارات عملية ودورات ووظائف تخصصك فقط دون أي تداخل."
           },
           {
@@ -3813,7 +3813,7 @@
             steps: [
               "سجّل حسابك وحدد ولايتك، جامعتك أو معهدك، وتخصصك الأكاديمي أو المهني الدقيق.",
               "افتح «الملف المهني ومصفوفة المهارات» لإضافة مهاراتك الحالية وتحديث تخصصك في أي وقت.",
-              "انتقل إلى «مركز الاختبارات والتزكية الآلية» واختر المهارة؛ لن يبدأ المؤقت إلا بعد الضغط على «ابدأ الاختبار الآن».",
+              "انتقل إلى «مركز الاختبارات والتزكية الآلية» واختر المهارة المناسبة لتخصصك لأداء التقييم العملي.",
               "استعرض «تقرير الفجوة المهارية» للتعرّف على الدورات الموصى بها، ثم تصفح «الوظائف المطابقة» وبطاقة المهارة QR."
             ]
           },
@@ -3860,10 +3860,6 @@
             a: "اختر تخصصك الدقيق عند التسجيل أو من تبويب «المؤهل والمسار» داخل ملفك الشخصي. فور اختيارك لعلوم الحاسوب مثلاً، تعرض المنصة مهارات واختبارات علوم الحاسوب فقط وتُخفي التخصصات الأخرى."
           },
           {
-            q: "هل يبدأ عداد الوقت فور فتح صفحة الاختبار؟",
-            a: "لا. يظهر لك ملخص المتطلبات أولاً ويبقى المؤقت متوقفاً تماماً، ولا يبدأ العد التنازلي ولا تظهر أي إجابة محددة مسبقاً إلا بعد ضغطك على زر «ابدأ الاختبار الآن»."
-          },
-          {
             q: "ماذا يحدث إذا انقطع الإنترنت أثناء حل التقييم؟",
             a: "تُحفظ إجاباتك محلياً في المتصفح (IndexedDB) وتُضاف لطابور المزامنة، وبمجرد عودة الاتصال تُزامن تلقائياً مع الخادم لإعادة التصحيح الرسمي وإصدار التوثيق."
           },
@@ -3891,7 +3887,7 @@
         pillars: [
           {
             icon: "🎯",
-            title: "Strict Domain Tailoring (10 National Specializations)",
+            title: "Strict Domain Tailoring by Specialization",
             body: "Once you select your university and specialization (such as Computer Science, Electrical Engineering, Nursing, or Vocational Crafts), the entire platform adapts to serve skills, practical exams, attestation tests, courses, and vacancies strictly for your field."
           },
           {
@@ -3921,7 +3917,7 @@
             steps: [
               "Register your account and choose your state, Sudanese university/institute, and exact specialization.",
               "Open 'Profile & Skills Matrix' to add current skills or switch your specialization anytime.",
-              "Go to 'Practical Assessment Center' and open an exam; the countdown never starts until you click 'Start Assessment Now'.",
+              "Go to 'Practical Assessment Center' and choose an exam tailored to your specialization.",
               "Review your 'Skill Gap Report' for recommended courses, browse 'Matched Jobs', and share your QR Skill Card."
             ]
           },
@@ -3966,10 +3962,6 @@
           {
             q: "How do I make sure I only see skills and exams for my specialization?",
             a: "Select your specialization during registration or in the 'Academic & Track' tab of your Profile. When you select Computer Science, for example, all practical exams, attestation tests, and starter skills are strictly Computer Science with zero unrelated engineering questions."
-          },
-          {
-            q: "Does the exam countdown timer start automatically when I open an assessment?",
-            a: "No. You always see a calm pre-exam briefing first. The timer stays paused and no answer is pre-selected until you explicitly click 'Start Assessment Now'."
           },
           {
             q: "What happens if my internet disconnects during an assessment?",
