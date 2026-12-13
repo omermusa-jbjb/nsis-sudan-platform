@@ -5322,18 +5322,6 @@ function App() {
 
         <div className="topbar-controls">
           <button
-            type="button"
-            className="btn btn-outline"
-            style={{ minHeight: "36px", padding: "0.2rem 0.75rem", fontSize: "0.8rem" }}
-            onClick={() => {
-              setGuideActiveTab("about");
-              setIsGuideModalOpen(true);
-            }}
-          >
-            {tBi("📘 نبذة ودليل الاستخدام", "📘 About & User Guide")}
-          </button>
-
-          <button
             className={`status-pill ${isOffline ? "status-offline" : "status-online"}`}
             onClick={toggleOfflineMode}
             title={tBi("اضغط لمحاكاة انقطاع أو عودة الإنترنت ومزامنة طابور العمليات المحلي", "Click to toggle offline/online simulation and sync queued operations")}
@@ -6889,15 +6877,6 @@ function renderActiveScreen(ctx) {
                   ))}
                 </div>
                 <div className="login-utility-links">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      ctx.setGuideActiveTab("about");
-                      ctx.setIsGuideModalOpen(true);
-                    }}
-                  >
-                    {ctx.tBi("📘 نبذة ودليل الاستخدام", "📘 About & User Guide")}
-                  </button>
                   <button type="button" onClick={() => setActiveScreen("S3")}>
                     {ctx.tBi("خدمة الهواتف (USSD / SMS)", "Feature Phone Service (USSD / SMS)")}
                   </button>
