@@ -3482,21 +3482,23 @@ body[dir="ltr"] .nav-item:hover {
   width: 100%;
 }
 
+.topbar-search input.nsis-search-input,
 .nsis-search-input {
   width: 100%;
   height: 40px;
   background: #edf3f8;
   border: 1px solid #d5e0de;
   border-radius: 999px;
-  padding: 0 2.5rem 0 2.4rem;
+  padding: 0 2.65rem 0 2.45rem;
   font-family: inherit;
   font-size: 0.86rem;
   color: var(--slate-900);
   transition: all 0.2s ease;
 }
 
+[dir="ltr"] .topbar-search input.nsis-search-input,
 [dir="ltr"] .nsis-search-input {
-  padding: 0 2.4rem 0 2.5rem;
+  padding: 0 2.45rem 0 2.65rem;
 }
 
 .nsis-search-trigger-btn {

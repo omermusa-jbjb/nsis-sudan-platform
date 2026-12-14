@@ -7,26 +7,26 @@
     <link rel="icon" href="data:," />
     <title>منصة ذكاء المهارات الوطنية (NSIS) — البوابة الوطنية للمهارات والتوظيف العادل</title>
     <link rel="manifest" href="manifest.json" />
-    <link rel="stylesheet" href="styles.css?v=35" />
+    <link rel="stylesheet" href="styles.css?v=36" />
     <!-- Local Vendored React 18 & Precompiled Bundle for 100% Offline-First Zero-CDN Execution -->
-    <script src="vendor/react.production.min.js?v=35"></script>
-    <script src="vendor/react-dom.production.min.js?v=35"></script>
+    <script src="vendor/react.production.min.js?v=36"></script>
+    <script src="vendor/react-dom.production.min.js?v=36"></script>
   </head>
   <body>
     <div id="root"></div>
-    <script src="i18n_and_domains.js?v=35"></script>
-    <script src="app.compiled.js?v=35"></script>
+    <script src="i18n_and_domains.js?v=36"></script>
+    <script src="app.compiled.js?v=36"></script>
     <script>
       if ("serviceWorker" in navigator) {
         window.addEventListener("load", () => {
           if ("caches" in window) {
             caches.keys().then((keys) => {
               keys.forEach((k) => {
-                if (k !== "nsp-sudan-pwa-v35") caches.delete(k);
+                if (k !== "nsp-sudan-pwa-v36") caches.delete(k);
               });
             }).catch(() => {});
           }
-          navigator.serviceWorker.register("sw.js?v=35").then((reg) => reg.update()).catch(() => {});
+          navigator.serviceWorker.register("sw.js?v=36").then((reg) => reg.update()).catch(() => {});
         });
       }
     </script>
