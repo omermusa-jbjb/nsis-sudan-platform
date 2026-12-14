@@ -70,7 +70,7 @@ body[dir="ltr"] {
 .topbar {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: 260;
   background: var(--white);
   color: var(--slate-900);
   padding: 0.45rem 1.75rem;
@@ -3488,7 +3488,7 @@ body[dir="ltr"] .nav-item:hover {
   background: #edf3f8;
   border: 1px solid #d5e0de;
   border-radius: 999px;
-  padding: 0 1rem 0 2.4rem;
+  padding: 0 2.5rem 0 2.4rem;
   font-family: inherit;
   font-size: 0.86rem;
   color: var(--slate-900);
@@ -3496,7 +3496,36 @@ body[dir="ltr"] .nav-item:hover {
 }
 
 [dir="ltr"] .nsis-search-input {
-  padding: 0 2.4rem 0 1rem;
+  padding: 0 2.4rem 0 2.5rem;
+}
+
+.nsis-search-trigger-btn {
+  position: absolute;
+  right: 0.55rem;
+  background: transparent;
+  border: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 0.92rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-primary);
+}
+
+[dir="ltr"] .nsis-search-trigger-btn {
+  right: auto;
+  left: 0.55rem;
+}
+
+.btn:disabled {
+  opacity: 0.52;
+  cursor: not-allowed !important;
+  filter: grayscale(0.25);
+  box-shadow: none !important;
+  transform: none !important;
 }
 
 .nsis-search-input:focus {
@@ -3541,7 +3570,7 @@ body[dir="ltr"] .nav-item:hover {
   border-radius: 16px;
   box-shadow: 0 20px 45px rgba(18, 36, 42, 0.2);
   padding: 0.6rem;
-  z-index: 450;
+  z-index: 500;
 }
 
 [dir="ltr"] .nsis-search-dropdown {

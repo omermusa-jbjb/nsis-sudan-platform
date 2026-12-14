@@ -2366,6 +2366,15 @@ function App() {
   const [apiDomainJobs, setApiDomainJobs] = useState([]);
   const [apiDomainCourses, setApiDomainCourses] = useState([]);
   const [catalogUniversities, setCatalogUniversities] = useState(() => getUniversitiesCatalog());
+  const [regNatIdAlphaWarn, setRegNatIdAlphaWarn] = useState(false);
+  const [regStep2Touched, setRegStep2Touched] = useState(false);
+  const [candidateContactStates, setCandidateContactStates] = useState(() => {
+    try {
+      const saved = localStorage.getItem("nsp_cand_contact_v1");
+      if (saved) return JSON.parse(saved) || {};
+    } catch (_) {}
+    return {};
+  });
 
   useEffect(() => {
     if (activeScreen === "S2") setRegWizardStep(1);
@@ -3034,6 +3043,43 @@ function App() {
     return `${clean.slice(0, 4)}••••${clean.slice(8, 11)}`;
   };
 
+  // تطبيع الأرقام العربية والفارسية إلى أرقام إنجليزية قياسية 0-9
+  const normalizeArabicDigits = (str) => {
+    if (!str) return "";
+    return String(str)
+      .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) - 0x06F0));
+  };
+
+  // التحقق الدقيق من الاسم وإظهار تنبيه واضح لتعديله
+  const getRegNameError = (nameStr, roleKey) => {
+    const trimmed = String(nameStr || "").trim();
+    if (!trimmed) {
+      return tBi("⚠ يرجى إدخال الاسم وتعديله قبل المتابعة.", "⚠ Please enter and update the name before continuing.");
+    }
+    if (/[\d\u0660-\u0669\u06F0-\u06F9!@#$%^*_+=\[\]{};:"\\|<>?~`]/.test(trimmed)) {
+      return tBi(
+        "⚠ يرجى تعديل الاسم: يجب أن يحتوي الاسم على أحرف واضحة فقط دون أرقام أو رموز خاصة.",
+        "⚠ Please edit the name: use clear letters only without numbers or special symbols."
+      );
+    }
+    const words = trimmed.split(/\s+/).filter(Boolean);
+    if (roleKey === "jobseeker" || roleKey === "attestor") {
+      if (words.length < 2 || trimmed.length < 6) {
+        return tBi(
+          "⚠ يرجى تعديل الاسم وإدخال الاسم الكامل (كلمتان على الأقل، ويُفضّل الاسم الثلاثي أو الرباعي).",
+          "⚠ Please edit the name and provide your full name (at least two words)."
+        );
+      }
+    } else if (trimmed.length < 3) {
+      return tBi(
+        "⚠ يرجى تعديل الاسم: اسم الجهة أو المؤسسة قصير جداً (3 أحرف على الأقل).",
+        "⚠ Please edit the name: organization or center name is too short (min 3 characters)."
+      );
+    }
+    return "";
+  };
+
   // تطبيع الأسماء العربية والإنجليزية لمطابقة الاسم المدخل مع الاسم الموجود في الجواز أو الرقم الوطني المرفوع
   const normalizeArabicName = (str) => {
     if (!str) return "";
@@ -3327,7 +3373,7 @@ function App() {
   // حقول التفاعل والإضافة
   const [newVacTitle, setNewVacTitle] = useState("");
   const [newVacOrg, setNewVacOrg] = useState("شركة السودان للطاقة والتعدين");
-  const [newVacSector, setNewVacSector] = useState("الكهرباء والطاقة");
+  const [newVacSector, setNewVacSector] = useState("الكهرباء والمياه");
   const [newVacRegion, setNewVacRegion] = useState("الخرطوم");
   const [newVacSkill1, setNewVacSkill1] = useState("الصيانة الكهربائية");
   const [newVacSkill2, setNewVacSkill2] = useState("السلامة المهنية");
@@ -3951,13 +3997,24 @@ function App() {
   // دالة تسجيل مستخدم جديد مع اشتراط الرقم الوطني السوداني ومطابقة الوثيقة الرسمية والتحقق الحيوي من السمات المرئية
   const handleRegisterNewUser = async (instantActivate = true) => {
     setAuthBanner({ type: "", text: "" });
-    const cleanPhone = regPhone.trim();
+    setRegStep2Touched(true);
+    const cleanPhone = normalizeArabicDigits(regPhone).trim();
     const cleanName = regName.trim();
-    const cleanNatId = String(regNationalId || "").trim();
-    const cleanUser = (regUsername || "").trim() || `sd.${cleanNatId.slice(-5)}`;
+    const cleanNatId = normalizeArabicDigits(regNationalId).replace(/\D/g, "").trim();
+    const rawUserInput = String(regUsername || "").trim();
+    const cleanUser = rawUserInput || (cleanNatId.length === 11 ? `sd.${cleanNatId.slice(-5)}` : "");
 
-    if (!cleanName || !cleanPhone) {
-      setAuthBanner({ type: "error", text: "يرجى إدخال الاسم الرباعي الكامل ورقم الهاتف السوداني." });
+    const nameErr = getRegNameError(cleanName, regRole);
+    if (nameErr) {
+      setAuthBanner({ type: "error", text: nameErr });
+      return;
+    }
+
+    if (!cleanPhone || cleanPhone.replace(/\D/g, "").length < 9) {
+      setAuthBanner({
+        type: "error",
+        text: tBi("⚠ يرجى إدخال رقم هاتف سوداني صحيح.", "⚠ Please enter a valid Sudanese phone number."),
+      });
       return;
     }
 
@@ -3965,7 +4022,21 @@ function App() {
     if (!/^\d{11}$/.test(cleanNatId)) {
       setAuthBanner({
         type: "error",
-        text: "🇸🇩 يرجى إدخال الرقم الوطني السوداني الصحيح الخاص بك كما هو مدون في وثيقتك الرسمية.",
+        text: tBi(
+          "🇸🇩 يرجى إدخال الرقم الوطني الصحيح المكوّن من 11 رقماً قبل المتابعة.",
+          "🇸🇩 Please enter a valid 11-digit National ID before continuing."
+        ),
+      });
+      return;
+    }
+
+    if (rawUserInput && !/^[A-Za-z0-9._-]{3,32}$/.test(rawUserInput)) {
+      setAuthBanner({
+        type: "error",
+        text: tBi(
+          "⚠ اسم المستخدم للدخول غير صالح: استخدم أحرفاً إنجليزية وأرقاماً فقط دون مسافات (3 خانات على الأقل).",
+          "⚠ Invalid Login Username: use English letters, digits, dots or underscores without spaces (min 3 chars)."
+        ),
       });
       return;
     }
@@ -4409,13 +4480,42 @@ function App() {
   };
 
   // دوال الإضافة والحذف للشواغر والبرامج والشهادات والتزكيات والمؤسسات والمهارات (مع ربط كل سجل بالجهة المالكة له لعزل الخصوصية)
+  const updateCandidateContactStatus = (cand, nextStatus) => {
+    const alias = (cand && cand.alias_code) || "#A-1042";
+    const phone = cand && cand.phone;
+    setCandidateContactStates((prev) => {
+      const nextMap = { ...prev, [alias]: { status: nextStatus, updatedAt: new Date().toISOString() } };
+      try {
+        localStorage.setItem("nsp_cand_contact_v1", JSON.stringify(nextMap));
+      } catch (_) {}
+      return nextMap;
+    });
+    updateRegisteredAccounts((prev) =>
+      prev.map((acc) =>
+        (phone && acc.phone === phone) || (alias && acc.alias_code === alias)
+          ? { ...acc, contact_status: nextStatus }
+          : acc
+      )
+    );
+  };
+
   const handleAddVacancy = () => {
     const titleClean = newVacTitle.trim();
-    if (!titleClean) {
-      setSyncMessage("⚠ يرجى إدخال المسمى الوظيفي للشاغر الجديد.");
-      return;
+    const ownerOrgName = (currentUser.role === "employer" ? currentUser.full_name : newVacOrg).trim();
+    const skill1Clean = newVacSkill1.trim();
+    const skill2Clean = newVacSkill2.trim();
+    if (
+      titleClean.length < 2 ||
+      ownerOrgName.length < 2 ||
+      !(newVacSector || "").trim() ||
+      !(newVacRegion || "").trim() ||
+      skill1Clean.length < 2 ||
+      skill2Clean.length < 2
+    ) {
+      setSyncMessage(tBi("⚠ يرجى إكمال جميع حقول الوظيفة الشاغرة المطلوبة قبل الحفظ والنشر.", "⚠ Please complete all required vacancy fields before saving and publishing."));
+      setTimeout(() => setSyncMessage(""), 5000);
+      return false;
     }
-    const ownerOrgName = currentUser.role === "employer" ? currentUser.full_name : (newVacOrg.trim() || currentUser.full_name);
     const newVac = {
       id: `vac-${Date.now()}`,
       key: `track_${Date.now()}`,
@@ -4426,8 +4526,8 @@ function App() {
       region: newVacRegion,
       status: "open",
       required: [
-        { name_ar: newVacSkill1, category: newVacSector, req_level: 4, weight: 0.60, is_mandatory: true, is_informal: true, course_title: `دورة تأهيل ${newVacSkill1}`, course_provider: "مركز التدريب المهني السوداني الكوري — الخرطوم (KOICA VTC)" },
-        { name_ar: newVacSkill2, category: "السلامة", req_level: 3, weight: 0.40, is_mandatory: false, is_informal: false, course_title: `دورة تأهيل ${newVacSkill2}`, course_provider: "المجلس القومي للتدريب المهني والتلمذة الصناعية (NCTVTA)" },
+        { name_ar: skill1Clean, category: newVacSector, req_level: 4, weight: 0.60, is_mandatory: true, is_informal: true, course_title: `دورة تأهيل ${skill1Clean}`, course_provider: "مركز التدريب المهني السوداني الكوري — الخرطوم (KOICA VTC)" },
+        { name_ar: skill2Clean, category: "السلامة", req_level: 3, weight: 0.40, is_mandatory: false, is_informal: false, course_title: `دورة تأهيل ${skill2Clean}`, course_provider: "المجلس القومي للتدريب المهني والتلمذة الصناعية (NCTVTA)" },
       ],
     };
     const next = [newVac, ...vacanciesList];
@@ -4436,8 +4536,9 @@ function App() {
     appendAuditLog("VACANCY_CREATED", newVac.id, `نشر شاغر وظيفي جديد خاص بالمؤسسة: ${newVac.title} (${newVac.org} — ${newVac.region})`);
     setNewVacTitle("");
     setTargetTrackKey(newVac.key);
-    setSyncMessage(`✓ تم نشر الشاغر الوظيفي «${newVac.title}» في ملف مؤسستك وإتاحته للباحثين عن عمل!`);
+    setSyncMessage(tBi(`✓ تم نشر الشاغر الوظيفي «${newVac.title}» في ملف مؤسستك وإتاحته للباحثين عن عمل!`, `✓ Published vacancy "${newVac.title}" for your organization!`));
     setTimeout(() => setSyncMessage(""), 5000);
+    return true;
   };
 
   const handleDeleteVacancy = (vacId) => {
@@ -5220,13 +5321,27 @@ function App() {
         <div className="topbar-search">
           <div className="nsis-search-wrap">
             <div className="nsis-search-input-row">
+              <button
+                type="button"
+                className="nsis-search-trigger-btn"
+                aria-label={tBi("تنفيذ البحث", "Search")}
+                onClick={() => {
+                  const q = searchQuery.trim();
+                  if (!q) {
+                    setSearchResults({ pages: [], specializations: [], skills: [], jobs: [], courses: [], universities: [] });
+                  }
+                  setSearchDropdownOpen(true);
+                }}
+              >
+                🔍
+              </button>
               <input
                 type="text"
                 className="nsis-search-input"
                 aria-label={tBi("بحث شامل في المنصة", "Live platform-wide search")}
                 placeholder={tBi(
-                  "🔍 ابحث عن وظائف، مهارات، دورات، جامعات وتخصصات...",
-                  "🔍 Search jobs, skills, courses, Sudanese universities & specializations..."
+                  "ابحث عن وظائف، مهارات، دورات، جامعات وتخصصات...",
+                  "Search jobs, skills, courses, Sudanese universities & specializations..."
                 )}
                 value={searchQuery}
                 onFocus={() => {
@@ -5235,12 +5350,15 @@ function App() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setSearchDropdownOpen(false);
-                  if (e.key === "Enter" && searchResults) {
-                    const order = ["pages", "specializations", "skills", "jobs", "courses", "universities"];
-                    for (const cat of order) {
-                      if (Array.isArray(searchResults[cat]) && searchResults[cat].length > 0) {
-                        handleSearchItemClick(cat, searchResults[cat][0]);
-                        break;
+                  if (e.key === "Enter") {
+                    setSearchDropdownOpen(true);
+                    if (searchResults) {
+                      const order = ["pages", "specializations", "skills", "jobs", "courses", "universities"];
+                      for (const cat of order) {
+                        if (Array.isArray(searchResults[cat]) && searchResults[cat].length > 0) {
+                          handleSearchItemClick(cat, searchResults[cat][0]);
+                          break;
+                        }
                       }
                     }
                   }
@@ -5279,10 +5397,22 @@ function App() {
                   );
                   if (totalMatches === 0) {
                     return (
-                      <div className="nsis-search-empty">
-                        {isSearching
-                          ? tBi("جاري البحث...", "Searching...")
-                          : tBi("لا توجد نتائج مطابقة", "No matching results found")}
+                      <div className="nsis-search-empty" role="alert">
+                        <div style={{ fontWeight: 800, color: "#9E3B42", marginBottom: "0.2rem" }}>
+                          {searchQuery.trim()
+                            ? tBi(
+                                `⚠ لا توجد نتائج متطابقة لـ «${searchQuery.trim()}»`,
+                                `⚠ No matching results found for "${searchQuery.trim()}"`
+                              )
+                            : tBi("اكتب كلمة للبحث في الوظائف والمهارات والجامعات", "Type a keyword to search jobs, skills, courses, and universities")}
+                        </div>
+                        {searchQuery.trim() && (
+                          <div style={{ fontSize: "0.76rem", color: "#64748b" }}>
+                            {isSearching
+                              ? tBi("جاري التحقق أيضاً من السجل الحي...", "Also checking live server directory...")
+                              : tBi("جرّب كلمة بحث أخرى مثل: علوم الحاسوب، كهرباء، بايثون، جامعة الخرطوم.", "Try another keyword such as: Computer Science, Python, Electrical, or Khartoum.")}
+                          </div>
+                        )}
                       </div>
                     );
                   }
@@ -5407,7 +5537,11 @@ function App() {
 
       {syncMessage && (
         <div
+          role="status"
           style={{
+            position: "sticky",
+            top: "58px",
+            zIndex: 220,
             background: "linear-gradient(90deg, #057642, #10b981)",
             color: "#ffffff",
             padding: "0.65rem 1.75rem",
@@ -5416,6 +5550,7 @@ function App() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            boxShadow: "0 6px 18px rgba(5, 118, 66, 0.25)",
           }}
         >
           <span>✓ {syncMessage}</span>
@@ -5662,42 +5797,80 @@ function App() {
 
             <div className="sidebar-nav-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-                <span style={{ fontWeight: 800, fontSize: "0.86rem", color: "#223340" }}>الصفحات المتاحة</span>
+                <span style={{ fontWeight: 800, fontSize: "0.86rem", color: "#223340" }}>
+                  {tBi("الصفحات المتاحة", "Available Pages")}
+                </span>
                 <span className="badge badge-navy" style={{ fontSize: "0.72rem" }}>{currentRoleObj.screens.length}</span>
               </div>
               {currentRoleObj.screens.length > 4 && (
-                <input
-                  type="text"
-                  className="sidebar-filter-input"
-                  value={sidebarFilter}
-                  onChange={(e) => setSidebarFilter(e.target.value)}
-                  placeholder="🔍 فلتر الصفحات..."
-                />
+                <div style={{ position: "relative" }}>
+                  <input
+                    type="text"
+                    className="sidebar-filter-input"
+                    value={sidebarFilter}
+                    onChange={(e) => setSidebarFilter(e.target.value)}
+                    placeholder={tBi("🔍 فلتر الصفحات...", "🔍 Filter pages...")}
+                    aria-label={tBi("بحث في الصفحات المتاحة", "Filter available pages")}
+                  />
+                </div>
               )}
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem" }}>
-                {currentRoleObj.screens
-                  .filter((scr) => {
-                    const q = sidebarFilter.trim().toLowerCase();
-                    if (!q) return true;
-                    return (
-                      scr.title.toLowerCase().includes(q) ||
-                      translateStringToEn(scr.title).toLowerCase().includes(q) ||
-                      scr.code.toLowerCase().includes(q)
-                    );
-                  })
-                  .map((scr) => (
-                    <button
-                      key={scr.code}
-                      className={`nav-item ${activeScreen === scr.code ? "active" : ""}`}
-                      onClick={() => {
-                        setActiveScreen(scr.code);
-                        setIsSidebarMenuOpen(false);
+              {(() => {
+                const q = sidebarFilter.trim().toLowerCase();
+                const filteredSidebarScreens = currentRoleObj.screens.filter((scr) => {
+                  if (!q) return true;
+                  return (
+                    scr.title.toLowerCase().includes(q) ||
+                    translateStringToEn(scr.title).toLowerCase().includes(q) ||
+                    scr.code.toLowerCase().includes(q)
+                  );
+                });
+                if (filteredSidebarScreens.length === 0) {
+                  return (
+                    <div
+                      role="alert"
+                      style={{
+                        padding: "0.75rem 0.65rem",
+                        borderRadius: "10px",
+                        background: "#FBECEF",
+                        border: "1px solid #F3C4CC",
+                        color: "#9E3B42",
+                        fontSize: "0.8rem",
+                        fontWeight: 700,
+                        textAlign: "center",
+                        marginTop: "0.25rem",
                       }}
                     >
-                      <span>{scr.title}</span>
-                    </button>
-                  ))}
-              </div>
+                      <div style={{ marginBottom: "0.35rem" }}>
+                        {tBi("⚠ لا توجد نتائج متطابقة", "⚠ No matching results found")}
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: "26px", padding: "0.1rem 0.55rem", fontSize: "0.72rem" }}
+                        onClick={() => setSidebarFilter("")}
+                      >
+                        {tBi("مسح البحث", "Clear Search")}
+                      </button>
+                    </div>
+                  );
+                }
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "0.22rem" }}>
+                    {filteredSidebarScreens.map((scr) => (
+                      <button
+                        key={scr.code}
+                        className={`nav-item ${activeScreen === scr.code ? "active" : ""}`}
+                        onClick={() => {
+                          setActiveScreen(scr.code);
+                          setIsSidebarMenuOpen(false);
+                        }}
+                      >
+                        <span>{scr.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </aside>
         )}
@@ -5901,6 +6074,14 @@ function App() {
             setSelfieLeft,
             handleKycFileUpload,
             normalizeArabicName,
+            normalizeArabicDigits,
+            getRegNameError,
+            regNatIdAlphaWarn,
+            setRegNatIdAlphaWarn,
+            regStep2Touched,
+            setRegStep2Touched,
+            candidateContactStates,
+            updateCandidateContactStatus,
             showRawNationalId,
             setShowRawNationalId,
             maskNationalId,
@@ -7507,80 +7688,199 @@ function renderActiveScreen(ctx) {
             )}
 
             {/* الخطوة 2: البيانات الأساسية */}
-            {step === 2 && (
+            {step === 2 && (() => {
+              const nameErr = ctx.getRegNameError(ctx.regName, ctx.regRole);
+              const showNameNotice = (ctx.regStep2Touched || String(ctx.regName || "").trim().length > 0) && Boolean(nameErr);
+              const rawUser = String(ctx.regUsername || "");
+              const cleanUser = rawUser.trim();
+              const isUsernameValid = !cleanUser || /^[A-Za-z0-9._-]{3,32}$/.test(cleanUser);
+              const hasArabicUser = /[\u0600-\u06FF\s]/.test(rawUser);
+              const rawPwd = String(ctx.regPassword || "");
+              const hasArabicPwd = /[\u0600-\u06FF]/.test(rawPwd);
+              const isPwdStrong =
+                rawPwd.length >= 8 &&
+                !hasArabicPwd &&
+                /[A-Z]/.test(rawPwd) &&
+                /[a-z]/.test(rawPwd) &&
+                /[0-9]/.test(rawPwd) &&
+                /[^A-Za-z0-9]/.test(rawPwd);
+              const nameLabelText =
+                ctx.regRole === "employer"
+                  ? ctx.tBi("اسم الجهة / المؤسسة / الشركة الرسمي *", "Official Organization / Company Name *")
+                  : ctx.regRole === "trainer"
+                  ? ctx.tBi("اسم مركز التدريب / المؤسسة التعليمية *", "Training Center / Institute Name *")
+                  : ctx.regRole === "attestor"
+                  ? ctx.tBi("الاسم الكامل للمرشد المجتمعي / المشرف *", "Community Attestor Full Name *")
+                  : ctx.tBi("الاسم الرباعي الكامل (كما في الرقم الوطني / الجواز) *", "Full Legal Name (as on National ID / Passport) *");
+              const namePlaceholderText =
+                ctx.regRole === "employer"
+                  ? ctx.tBi("مثال: شركة دال الهندسية المحدودة", "e.g., DAL Engineering Co. Ltd")
+                  : ctx.regRole === "trainer"
+                  ? ctx.tBi("مثال: مركز الخرطوم للتدريب المهني", "e.g., Khartoum Vocational Training Center")
+                  : ctx.tBi("مثال: طارق عبد الرحمن محمد أحمد", "e.g., Tarig Abdelrahman Mohamed Ahmed");
+
+              return (
               <div>
                 <h3 style={{ marginBottom: "0.75rem", color: "#223340" }}>
                   {ctx.tBi("البيانات الأساسية والرقم الوطني السوداني", "Essential Profile & Sudanese National ID")}
                 </h3>
                 <div className="form-grid">
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
-                      {ctx.tBi("الاسم الرباعي الكامل (كما في الرقم الوطني / الجواز)", "Full Legal Name (as on National ID / Passport)")}
-                    </label>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>{nameLabelText}</label>
                     <input
+                      name="reg_full_name"
                       className="input-field"
                       value={ctx.regName}
                       onChange={(e) => ctx.setRegName(e.target.value)}
-                      placeholder={ctx.tBi("مثال: طارق عبد الرحمن محمد أحمد", "e.g., Tarig Abdelrahman Mohamed Ahmed")}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
-                      {ctx.tBi("الرقم الوطني السوداني الخاص بك", "Sudanese National ID (11 Digits)")}
-                    </label>
-                    <input
-                      className="input-field"
-                      maxLength={11}
-                      value={ctx.regNationalId}
-                      onChange={(e) => ctx.setRegNationalId(e.target.value.replace(/\D/g, "").slice(0, 11))}
-                      placeholder={ctx.tBi("11 رقماً...", "11 digits...")}
-                      dir="ltr"
+                      onBlur={() => ctx.setRegStep2Touched(true)}
+                      placeholder={namePlaceholderText}
                       style={{
-                        borderColor: isNatIdValid11 ? "#1F635D" : "#CFD8D6",
-                        fontWeight: 800,
-                        letterSpacing: "1.2px",
+                        borderColor: showNameNotice ? "#dc2626" : !nameErr && ctx.regName.trim() ? "#1F635D" : "#CFD8D6",
                       }}
                     />
-                    {natIdClean.length > 0 && (
-                      <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: isNatIdValid11 ? "#1C5A54" : "#8F6432", fontWeight: 700 }}>
-                        {isNatIdValid11 ? "✓ صيغة الرقم الوطني السوداني مكتملة" : "يرجى إكمال 11 رقماً"}
+                    {showNameNotice ? (
+                      <div role="alert" style={{ fontSize: "0.76rem", marginTop: "0.28rem", color: "#dc2626", fontWeight: 700 }}>
+                        {nameErr}
+                      </div>
+                    ) : !nameErr && ctx.regName.trim() ? (
+                      <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#1C5A54", fontWeight: 700 }}>
+                        {ctx.tBi("✓ صيغة الاسم صحيحة ومعتمدة", "✓ Name format is valid")}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: "0.74rem", marginTop: "0.24rem", color: "#64748b" }}>
+                        {ctx.tBi("أدخل الاسم الرسمي الكامل بأحرف واضحة دون أرقام.", "Enter full official name cleanly using letters.")}
                       </div>
                     )}
                   </div>
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>اسم المستخدم للدخول</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                      {ctx.regRole === "jobseeker"
+                        ? ctx.tBi("الرقم الوطني السوداني الخاص بك (11 رقماً) *", "Sudanese National ID (11 Digits) *")
+                        : ctx.tBi("الرقم الوطني للمفوّض / رقم التسجيل (11 رقماً) *", "Authorized Rep National ID (11 Digits) *")}
+                    </label>
                     <input
+                      name="reg_national_id"
                       className="input-field"
-                      value={ctx.regUsername}
-                      onChange={(e) => ctx.setRegUsername(e.target.value.replace(/[\u0600-\u06FF]/g, ""))}
-                      placeholder="مثال: tarek.sudan"
+                      maxLength={16}
+                      inputMode="numeric"
+                      value={ctx.regNationalId}
+                      onChange={(e) => {
+                        const raw = e.target.value || "";
+                        const normalized = ctx.normalizeArabicDigits(raw);
+                        const hasNonDigits = /[^\d\s-]/.test(normalized);
+                        ctx.setRegNatIdAlphaWarn(hasNonDigits);
+                        ctx.setRegNationalId(normalized.replace(/\D/g, "").slice(0, 11));
+                      }}
+                      placeholder={ctx.tBi("11 رقماً (مثال: 19980101234)", "11 digits (e.g., 19980101234)")}
                       dir="ltr"
+                      style={{
+                        borderColor: isNatIdValid11
+                          ? "#1F635D"
+                          : ctx.regNatIdAlphaWarn || (ctx.regStep2Touched && !isNatIdValid11)
+                          ? "#dc2626"
+                          : "#CFD8D6",
+                        fontWeight: 800,
+                        letterSpacing: "1.2px",
+                      }}
                     />
+                    {ctx.regNatIdAlphaWarn && (
+                      <div role="alert" style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#dc2626", fontWeight: 700 }}>
+                        {ctx.tBi("⚠ يقبل حقل الرقم الوطني الأرقام فقط (يدعم الأرقام العربية والإنجليزية).", "⚠ National ID accepts numbers only (11 digits).")}
+                      </div>
+                    )}
+                    {(natIdClean.length > 0 || ctx.regStep2Touched) && (
+                      <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: isNatIdValid11 ? "#1C5A54" : ctx.regStep2Touched ? "#dc2626" : "#8F6432", fontWeight: 700 }}>
+                        {isNatIdValid11
+                          ? ctx.tBi("✓ صيغة الرقم الوطني السوداني مكتملة (11/11)", "✓ Valid 11-digit National ID")
+                          : ctx.tBi(`تم إدخال ${natIdClean.length} من 11 رقماً — يرجى إكمال 11 رقماً`, `Entered ${natIdClean.length} of 11 digits — please enter 11 digits`)}
+                      </div>
+                    )}
                   </div>
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>الرقم السري</label>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+                      <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                        {ctx.tBi("اسم المستخدم للدخول", "Login Username")}
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: "24px", padding: "0.1rem 0.45rem", fontSize: "0.7rem" }}
+                        onClick={() => {
+                          const suffix = natIdClean.length >= 4 ? natIdClean.slice(-4) : String(Math.floor(1000 + Math.random() * 8999));
+                          const prefix = ctx.regRole === "employer" ? "org" : ctx.regRole === "trainer" ? "center" : ctx.regRole === "attestor" ? "mentor" : "user";
+                          ctx.setRegUsername(`${prefix}.${suffix}`);
+                        }}
+                      >
+                        {ctx.tBi("✨ توليد اسم", "✨ Generate")}
+                      </button>
+                    </div>
                     <input
+                      name="reg_username"
+                      className="input-field"
+                      value={ctx.regUsername}
+                      onChange={(e) => ctx.setRegUsername(e.target.value)}
+                      placeholder={ctx.tBi("مثال: tarek.sudan أو company.sd", "e.g., tarek.sudan or company.sd")}
+                      dir="ltr"
+                      style={{
+                        borderColor: !isUsernameValid ? "#dc2626" : cleanUser.length >= 3 ? "#1F635D" : "#CFD8D6",
+                      }}
+                    />
+                    {!isUsernameValid ? (
+                      <div role="alert" style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#dc2626", fontWeight: 700 }}>
+                        {hasArabicUser
+                          ? ctx.tBi("⚠ يرجى كتابة اسم المستخدم بأحرف إنجليزية وأرقام فقط دون حروف عربية أو مسافات (أو اضغط «توليد اسم»).", "⚠ Use English letters, digits, dots or underscores without spaces or Arabic characters.")
+                          : ctx.tBi("⚠ يجب أن يتكون اسم المستخدم من 3 أحرف إنجليزية أو أرقام على الأقل (a-z, 0-9, ., _).", "⚠ Username must be at least 3 English characters or digits.")}
+                      </div>
+                    ) : cleanUser.length >= 3 ? (
+                      <div style={{ fontSize: "0.75rem", marginTop: "0.25rem", color: "#1C5A54", fontWeight: 700 }}>
+                        {ctx.tBi("✓ اسم المستخدم جاهز للدخول", "✓ Login username is valid")}
+                      </div>
+                    ) : null}
+                  </div>
+                  <div>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>{ctx.tBi("الرقم السري *", "Password *")}</label>
+                    <input
+                      name="reg_password"
                       className="input-field"
                       type="password"
                       value={ctx.regPassword}
                       onFocus={() => ctx.setIsRegPwdFocused(true)}
                       onBlur={() => ctx.setIsRegPwdFocused(false)}
-                      onChange={(e) => ctx.setRegPassword(e.target.value.replace(/[\u0600-\u06FF]/g, ""))}
-                      placeholder="أدخل الرقم السري باللغة الإنجليزية..."
+                      onChange={(e) => ctx.setRegPassword(e.target.value)}
+                      placeholder={ctx.tBi("أدخل الرقم السري باللغة الإنجليزية...", "Enter strong English password...")}
                       dir="ltr"
+                      style={{
+                        borderColor: (hasArabicPwd || (ctx.regStep2Touched && !isPwdStrong)) ? "#dc2626" : isPwdStrong ? "#1F635D" : "#CFD8D6",
+                      }}
                     />
-                    {ctx.isRegPwdFocused && (
-                      <div style={{ marginTop: "0.35rem", padding: "0.5rem 0.7rem", borderRadius: "8px", background: "#ECF5F4", border: "1px solid #BDD8D4", fontSize: "0.75rem", color: "#1C5A54", fontWeight: 700, lineHeight: 1.5 }}>
-                        شروط الرقم السري: 8 خانات بالإنجليزية على الأقل، تشمل حرفاً كبيراً وصغيراً ورقماً ورمزاً.
+                    {(hasArabicPwd || ctx.isRegPwdFocused || (ctx.regStep2Touched && !isPwdStrong)) && (
+                      <div
+                        role={hasArabicPwd ? "alert" : undefined}
+                        style={{
+                          marginTop: "0.35rem",
+                          padding: "0.5rem 0.7rem",
+                          borderRadius: "8px",
+                          background: hasArabicPwd || (ctx.regStep2Touched && !isPwdStrong) ? "#FBECEF" : "#ECF5F4",
+                          border: `1px solid ${hasArabicPwd || (ctx.regStep2Touched && !isPwdStrong) ? "#F3C4CC" : "#BDD8D4"}`,
+                          fontSize: "0.75rem",
+                          color: hasArabicPwd || (ctx.regStep2Touched && !isPwdStrong) ? "#9E3B42" : "#1C5A54",
+                          fontWeight: 700,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        {hasArabicPwd
+                          ? ctx.tBi("⚠ لا يقبل الرقم السري حروفاً عربية — حوّل لوحة المفاتيح للإنجليزية (8+ خانات: حرف كبير وصغير ورقم ورمز).", "⚠ Password cannot contain Arabic characters — use English (8+ chars: upper, lower, digit, symbol).")
+                          : ctx.tBi("شروط الرقم السري: 8 خانات بالإنجليزية على الأقل، تشمل حرفاً كبيراً وصغيراً ورقماً ورمزاً.", "Password rule: 8+ English chars including uppercase, lowercase, digit & symbol.")}
                       </div>
                     )}
                   </div>
                   <div>
-                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>رقم الهاتف السوداني</label>
+                    <label style={{ fontWeight: 700, fontSize: "0.88rem" }}>{ctx.tBi("رقم الهاتف السوداني *", "Sudanese Phone Number *")}</label>
                     <input
+                      name="reg_phone"
                       className="input-field"
                       value={ctx.regPhone}
-                      onChange={(e) => ctx.setRegPhone(e.target.value)}
+                      onChange={(e) => ctx.setRegPhone(ctx.normalizeArabicDigits(e.target.value))}
                       dir="ltr"
                     />
                   </div>
@@ -7656,7 +7956,8 @@ function renderActiveScreen(ctx) {
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* الخطوة 3: إثبات الهوية الرسمية (للباحث عن عمل فقط) */}
             {ctx.regRole === "jobseeker" && step === 3 && (
@@ -7894,12 +8195,36 @@ function renderActiveScreen(ctx) {
                   className="btn btn-primary"
                   onClick={() => {
                     ctx.setAuthBanner({ type: "", text: "" });
-                    if (step === 2 && (!ctx.regName.trim() || !ctx.regPassword.trim())) {
-                      ctx.setAuthBanner({
-                        type: "error",
-                        text: ctx.tBi("يرجى إدخال الاسم الكامل والرقم السري قبل الانتقال للخطوة التالية.", "Please enter your full name and password before proceeding."),
-                      });
-                      return;
+                    if (step === 2) {
+                      ctx.setRegStep2Touched(true);
+                      const step2NameErr = ctx.getRegNameError(ctx.regName, ctx.regRole);
+                      if (step2NameErr) {
+                        ctx.setAuthBanner({ type: "error", text: step2NameErr });
+                        return;
+                      }
+                      const step2NatClean = ctx.normalizeArabicDigits(ctx.regNationalId).replace(/\D/g, "");
+                      if (!/^\d{11}$/.test(step2NatClean)) {
+                        ctx.setAuthBanner({
+                          type: "error",
+                          text: ctx.tBi("🇸🇩 يرجى إدخال الرقم الوطني الصحيح المكوّن من 11 رقماً قبل الانتقال.", "🇸🇩 Please enter a valid 11-digit National ID before proceeding."),
+                        });
+                        return;
+                      }
+                      const step2User = String(ctx.regUsername || "").trim();
+                      if (step2User && !/^[A-Za-z0-9._-]{3,32}$/.test(step2User)) {
+                        ctx.setAuthBanner({
+                          type: "error",
+                          text: ctx.tBi("⚠ يرجى تعديل اسم المستخدم للدخول ليكون بأحرف إنجليزية وأرقام فقط (مثال: tarek.sudan).", "⚠ Please enter Login Username in English letters & digits only."),
+                        });
+                        return;
+                      }
+                      if (!ctx.regPassword.trim() || /[\u0600-\u06FF]/.test(ctx.regPassword) || ctx.regPassword.length < 8) {
+                        ctx.setAuthBanner({
+                          type: "error",
+                          text: ctx.tBi("🔒 يرجى إدخال رقم سري إنجليزي قوي (8 خانات فأكثر) قبل الانتقال للخطوة التالية.", "🔒 Please enter a strong English password (8+ chars) before proceeding."),
+                        });
+                        return;
+                      }
                     }
                     ctx.setRegWizardStep(step + 1);
                   }}
@@ -11745,59 +12070,85 @@ function renderActiveScreen(ctx) {
           v.owner_phone === ctx.currentUser.phone ||
           (ctx.currentUser.full_name && v.org && (v.org.includes(ctx.currentUser.full_name) || ctx.currentUser.full_name.includes(v.org)))
       );
+      const vacOrgValue = ctx.currentUser.role === "employer" ? (ctx.currentUser.full_name || "") : (ctx.newVacOrg || "");
+      const missingVacFields = [];
+      if ((ctx.newVacTitle || "").trim().length < 2) missingVacFields.push(ctx.tBi("المسمى الوظيفي", "Job Title"));
+      if (vacOrgValue.trim().length < 2) missingVacFields.push(ctx.tBi("الجهة المعلنة", "Organization"));
+      if (!(ctx.newVacSector || "").trim()) missingVacFields.push(ctx.tBi("القطاع الاقتصادي", "Economic Sector"));
+      if (!(ctx.newVacRegion || "").trim()) missingVacFields.push(ctx.tBi("الولاية", "State"));
+      if ((ctx.newVacSkill1 || "").trim().length < 2) missingVacFields.push(ctx.tBi("المهارة الأساسية الأولى", "Primary Skill 1"));
+      if ((ctx.newVacSkill2 || "").trim().length < 2) missingVacFields.push(ctx.tBi("المهارة الثانية المكملة", "Secondary Skill 2"));
+      const isVacancyFormValid = missingVacFields.length === 0;
       return (
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #213442 0%, #1F5E5B 100%)", color: "#ffffff", borderBottom: "4px solid #d4af37" }}>
             <span className="badge" style={{ background: "rgba(212,175,55,0.22)", color: "#fde68a", marginBottom: "0.35rem" }}>
-              📢 إدارة وطرح الشواغر الوظيفية وبرامج مهارة
+              {ctx.tBi("📢 إدارة وطرح الشواغر الوظيفية وبرامج مهارة", "📢 Vacancy Publishing & Skill Weights")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.35rem", marginBottom: "0.25rem" }}>
-              طرح الشواغر الوظيفية — {ctx.currentUser.role === "employer" ? ctx.currentUser.full_name : ctx.companyIdentity.name}
+              {ctx.tBi("طرح الشواغر الوظيفية", "Publish Job Vacancies")} — {ctx.currentUser.role === "employer" ? ctx.currentUser.full_name : ctx.companyIdentity.name}
             </h2>
             <p style={{ color: "#e2e8f0", fontSize: "0.88rem" }}>
-              صفحة مخصصة لنشر الوظائف الشاغرة وتحديد أوزان المهارات المطلوبة في مؤسستكم مع عزل تنافسي تام عن الشركات الأخرى.
+              {ctx.tBi(
+                "صفحة مخصصة لنشر الوظائف الشاغرة وتحديد أوزان المهارات المطلوبة في مؤسستكم مع عزل تنافسي تام عن الشركات الأخرى.",
+                "Publish open vacancies and configure required skill weights with full multi-tenant isolation."
+              )}
             </p>
           </div>
           <div className="card">
             <div className="card-header">
-              <h2>نشر وظيفة شاغرة جديدة خاصة بمؤسستنا وتحديد أوزان المهارات</h2>
-              <span className="badge badge-navy">مجموع أوزان المهارات = 100%</span>
+              <h2>{ctx.tBi("نشر وظيفة شاغرة جديدة خاصة بمؤسستنا وتحديد أوزان المهارات", "Publish a New Vacancy & Configure Skill Weights")}</h2>
+              <span className="badge badge-navy">{ctx.tBi("مجموع أوزان المهارات = 100%", "Total Skill Weights = 100%")}</span>
             </div>
             <div className="form-grid">
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>المسمى الوظيفي</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("المسمى الوظيفي", "Job Title")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <input
+                  name="vac_title"
                   className="input-field"
                   value={ctx.newVacTitle}
                   onChange={(e) => ctx.setNewVacTitle(e.target.value)}
-                  placeholder="مثال: مهندس صيانة خطوط نقل كهرباء"
+                  placeholder={ctx.tBi("مثال: مهندس برمجيات أو مهندس صيانة كهرباء", "e.g., Software Engineer or Electrical Technician")}
+                  style={{ borderColor: (ctx.newVacTitle || "").trim().length >= 2 ? "#1F635D" : "#CFD8D6" }}
                 />
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>الجهة / الشركة المعلنة (مرتبطة بملف شركتكم)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("الجهة / الشركة المعلنة (مرتبطة بملف شركتكم)", "Hiring Organization / Company")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <input
+                  name="vac_org"
                   className="input-field"
-                  value={ctx.currentUser.role === "employer" ? ctx.currentUser.full_name : ctx.newVacOrg}
+                  value={vacOrgValue}
+                  readOnly={ctx.currentUser.role === "employer"}
                   onChange={(e) => ctx.setNewVacOrg(e.target.value)}
                 />
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>القطاع الاقتصادي</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("القطاع الاقتصادي", "Economic Sector")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <select
+                  name="vac_sector"
                   className="input-field"
                   value={ctx.newVacSector}
                   onChange={(e) => ctx.setNewVacSector(e.target.value)}
                 >
-                  <option value="الكهرباء والمياه">الكهرباء والمياه</option>
-                  <option value="المهارات الرقمية">المهارات الرقمية</option>
-                  <option value="البناء والتشييد">البناء والتشييد</option>
-                  <option value="الصحة والسلامة">الصحة والسلامة</option>
-                  <option value="الزراعة وسلاسل الإمداد">الزراعة وسلاسل الإمداد</option>
+                  <option value="الكهرباء والمياه">{ctx.tBi("الكهرباء والمياه", "Electricity & Water")}</option>
+                  <option value="المهارات الرقمية">{ctx.tBi("المهارات الرقمية وتقانة المعلومات", "Digital Skills & IT")}</option>
+                  <option value="البناء والتشييد">{ctx.tBi("البناء والتشييد", "Construction & Civil Engineering")}</option>
+                  <option value="الصحة والسلامة">{ctx.tBi("الصحة والسلامة", "Health & Safety")}</option>
+                  <option value="الزراعة وسلاسل الإمداد">{ctx.tBi("الزراعة وسلاسل الإمداد", "Agriculture & Supply Chain")}</option>
                 </select>
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>الولاية (جميع ولايات السودان الـ 18)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("الولاية (جميع ولايات السودان الـ 18)", "State (All 18 Sudan States)")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <select
+                  name="vac_region"
                   className="input-field"
                   value={ctx.newVacRegion}
                   onChange={(e) => ctx.setNewVacRegion(e.target.value)}
@@ -11808,34 +12159,64 @@ function renderActiveScreen(ctx) {
                 </select>
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>المهارة الأساسية الأولى (الوزن 60%)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("المهارة الأساسية الأولى (الوزن 60%)", "Primary Skill 1 (Weight 60%)")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <input
+                  name="vac_skill1"
                   className="input-field"
                   value={ctx.newVacSkill1}
                   onChange={(e) => ctx.setNewVacSkill1(e.target.value)}
+                  style={{ borderColor: (ctx.newVacSkill1 || "").trim().length >= 2 ? "#1F635D" : "#dc2626" }}
                 />
               </div>
               <div>
-                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>المهارة الثانية المكملة (الوزن 40%)</label>
+                <label style={{ fontWeight: 700, fontSize: "0.85rem" }}>
+                  {ctx.tBi("المهارة الثانية المكملة (الوزن 40%)", "Complementary Skill 2 (Weight 40%)")} <span style={{ color: "#dc2626" }}>*</span>
+                </label>
                 <input
+                  name="vac_skill2"
                   className="input-field"
                   value={ctx.newVacSkill2}
                   onChange={(e) => ctx.setNewVacSkill2(e.target.value)}
+                  style={{ borderColor: (ctx.newVacSkill2 || "").trim().length >= 2 ? "#1F635D" : "#dc2626" }}
                 />
               </div>
             </div>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-              <button
-                className="btn btn-primary"
-                onClick={() => {
-                  ctx.handleAddVacancy();
-                  setActiveScreen("E3");
+            {!isVacancyFormValid && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: "0.75rem",
+                  padding: "0.6rem 0.85rem",
+                  borderRadius: "10px",
+                  background: "#FEF6EC",
+                  border: "1px solid #EED6B2",
+                  color: "#8F6432",
+                  fontSize: "0.82rem",
+                  fontWeight: 700,
                 }}
               >
-                + حفظ ونشر الشاغر للباحثين واستعراض المرشحين
+                {ctx.tBi(
+                  `⚠ يرجى إكمال جميع الحقول المطلوبة لتنشيط زر الحفظ (${missingVacFields.join("، ")})`,
+                  `⚠ Complete all required fields to enable Save (${missingVacFields.join(", ")})`
+                )}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!isVacancyFormValid}
+                onClick={() => {
+                  const ok = ctx.handleAddVacancy();
+                  if (ok) setActiveScreen("E3");
+                }}
+              >
+                {ctx.tBi("+ حفظ ونشر الشاغر للباحثين واستعراض المرشحين", "+ Save & Publish Vacancy & Review Candidates")}
               </button>
-              <button className="btn btn-outline" onClick={() => setActiveScreen("E1")}>
-                العودة لهوية وشواغر مؤسستنا
+              <button type="button" className="btn btn-outline" onClick={() => setActiveScreen("E1")}>
+                {ctx.tBi("العودة لهوية وشواغر مؤسستنا", "Back to Company Vacancies")}
               </button>
             </div>
           </div>
@@ -11889,75 +12270,124 @@ function renderActiveScreen(ctx) {
 
     case "E4": {
       const cand = ctx.selectedCandidate;
+      const effectiveContactStatus =
+        (ctx.candidateContactStates && ctx.candidateContactStates[cand.alias_code] && ctx.candidateContactStates[cand.alias_code].status) ||
+        cand.contact_status ||
+        "none";
+      const contactBadgeLabel =
+        effectiveContactStatus === "accepted"
+          ? ctx.tBi("✓ وافق المرشح — تم كشف بيانات التواصل", "✓ Candidate Accepted — Contact Revealed")
+          : effectiveContactStatus === "requested"
+          ? ctx.tBi("⏳ تم إرسال طلب التواصل والمقابلة — بانتظار موافقة المرشح", "⏳ Contact Request Sent — Awaiting Consent")
+          : ctx.tBi("لم يُرسل طلب تواصل بعد", "No Contact Request Sent Yet");
       return (
         <div>
           <div className="card" style={{ background: "linear-gradient(135deg, #213442 0%, #1F5E5B 100%)", color: "#ffffff", borderBottom: "4px solid #10b981" }}>
             <span className="badge" style={{ background: "rgba(16,185,129,0.22)", color: "#a7f3d0", marginBottom: "0.35rem" }}>
-              👤 ملف المرشح وطلب المقابلة
+              👤 {ctx.tBi("ملف المرشح وطلب المقابلة", "Candidate Profile & Interview Request")}
             </span>
             <h2 style={{ color: "#ffffff", fontSize: "1.35rem", marginBottom: "0.25rem" }}>
-              استعراض المرشح ({cand.alias_code}) — بوابة {ctx.currentUser.role === "employer" ? ctx.currentUser.full_name : ctx.companyIdentity.name}
+              {ctx.tBi("استعراض المرشح", "Reviewing Candidate")} ({cand.alias_code}) — {ctx.tBi("بوابة", "Portal")} {ctx.currentUser.role === "employer" ? ctx.currentUser.full_name : ctx.companyIdentity.name}
             </h2>
             <p style={{ color: "#e2e8f0", fontSize: "0.88rem" }}>
-              عرض تفصيلي للمهارات الموثقة للمرشح وتفسير المطابقة مع إمكانية إرسال طلب رسمي للمقابلة دون كشف الوثائق الرسمية.
+              {ctx.tBi(
+                "عرض تفصيلي للمهارات الموثقة للمرشح وتفسير المطابقة مع إمكانية إرسال طلب رسمي للمقابلة دون كشف الوثائق الرسمية.",
+                "Detailed view of verified skills & match explainability with consent-gated interview request."
+              )}
             </p>
           </div>
           <div className="card">
           <div className="card-header">
-            <h2>ملف المرشح ({cand.alias_code}) وطلب التواصل الرسمي</h2>
-            <span className="badge badge-green">درجة المطابقة: {cand.score} • الثقة: {cand.confidence}</span>
+            <h2>{ctx.tBi(`ملف المرشح (${cand.alias_code}) وطلب التواصل الرسمي`, `Candidate (${cand.alias_code}) & Official Contact Request`)}</h2>
+            <span className="badge badge-green">
+              {ctx.tBi(`درجة المطابقة: ${cand.score} • الثقة: ${cand.confidence}`, `Match: ${cand.score} • Confidence: ${cand.confidence}`)}
+            </span>
           </div>
           <p style={{ marginBottom: "0.5rem" }}>
-            <strong>المؤسسة التعليمية / التدريبية:</strong> {cand.institution}
+            <strong>{ctx.tBi("المؤسسة التعليمية / التدريبية:", "University / Training Institute:")}</strong> {cand.institution}
           </p>
           <p style={{ marginBottom: "0.5rem" }}>
-            <strong>شهادة التحقق الموثوقة من منصة NSIS:</strong>{" "}
-            <span className="badge badge-green">✓ صاحب الحساب موثّق بالرقم الوطني السوداني ومطابقة الوثيقة والتحقق الحيوي المتسلسل</span>
+            <strong>{ctx.tBi("شهادة التحقق الموثوقة من منصة NSIS:", "NSIS Trusted Verification:")}</strong>{" "}
+            <span className="badge badge-green">
+              {ctx.tBi("✓ صاحب الحساب موثّق بالرقم الوطني السوداني ومطابقة الوثيقة والتحقق الحيوي المتسلسل", "✓ Account verified via Sudanese National ID & biometric check")}
+            </span>
           </p>
           <p style={{ marginBottom: "0.75rem", fontSize: "0.84rem", color: "#475569" }}>
-            🔒 <strong>حماية الخصوصية وعزل البيانات عن الشركات:</strong> الرقم الوطني السوداني وصور الجواز والوجه محجوبة عن الشركات ولا يمكن الاطلاع عليها.
+            {ctx.tBi(
+              "🔒 حماية الخصوصية وعزل البيانات عن الشركات: الرقم الوطني السوداني وصور الجواز والوجه محجوبة عن الشركات ولا يمكن الاطلاع عليها.",
+              "🔒 Privacy Protection: National ID, passport photos, and biometrics are strictly hidden from employers."
+            )}
           </p>
           <p style={{ marginBottom: "0.75rem" }}>
-            <strong>التفسير الموضوعي للمطابقة:</strong> يمتلك مهارات موثقة في ({cand.skills.join("، ")}) بطريقة توثيق ({cand.source}).
+            <strong>{ctx.tBi("التفسير الموضوعي للمطابقة:", "Objective Match Explanation:")}</strong>{" "}
+            {ctx.tBi(`يمتلك مهارات موثقة في (${cand.skills.join("، ")}) بطريقة توثيق (${cand.source}).`, `Verified skills in (${cand.skills.join(", ")}) via (${cand.source}).`)}
           </p>
           <p style={{ marginBottom: "1rem" }}>
-            <strong>حالة طلب التواصل:</strong>{" "}
-            <span className="badge badge-navy">{cand.contact_status}</span>
+            <strong>{ctx.tBi("حالة طلب التواصل:", "Contact Request Status:")}</strong>{" "}
+            <span className={`badge ${effectiveContactStatus === "accepted" ? "badge-green" : effectiveContactStatus === "requested" ? "badge-amber" : "badge-navy"}`}>
+              {contactBadgeLabel}
+            </span>
           </p>
-          {cand.contact_status === "accepted" ? (
+          {effectiveContactStatus === "requested" && (
+            <div
+              role="status"
+              className="alert-banner"
+              style={{ background: "#ECF5F4", color: "#1C5A54", borderColor: "#1F635D", marginBottom: "0.85rem", fontWeight: 700 }}
+            >
+              {ctx.tBi(
+                `📩 تم إرسال طلب التواصل والمقابلة رسمياً إلى المرشح (${cand.alias_code}) بنجاح، وبانتظار موافقته الصريحة لكشف بيانات التواصل.`,
+                `📩 Official contact & interview request sent to candidate (${cand.alias_code}). Awaiting their explicit consent to reveal contact details.`
+              )}
+            </div>
+          )}
+          {effectiveContactStatus === "accepted" ? (
             <div className="alert-banner" style={{ background: "#dcfce7", color: "#15803d", borderColor: "#15803d" }}>
-              ✓ بيانات التواصل المكشوفة بعد موافقة المرشح الصريحة: <strong>{cand.full_name}</strong> — هاتف: <strong dir="ltr">{cand.phone}</strong> — الولاية: <strong>{cand.region}</strong> (الرقم الوطني والبيانات البيومترية تظل معزولة في المخزن المشفّر).
+              {ctx.tBi(
+                `✓ بيانات التواصل المكشوفة بعد موافقة المرشح الصريحة: ${cand.full_name} — هاتف: ${cand.phone} — الولاية: ${cand.region} (الرقم الوطني والبيانات البيومترية تظل معزولة في المخزن المشفّر).`,
+                `✓ Revealed Contact Info (after consent): ${cand.full_name} — Phone: ${cand.phone} — State: ${cand.region} (National ID & biometrics remain isolated).`
+              )}
             </div>
           ) : (
             <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
               <button
+                type="button"
                 className="btn btn-primary"
+                disabled={effectiveContactStatus === "requested"}
                 onClick={() => {
-                  ctx.updateRegisteredAccounts((prev) =>
-                    prev.map((acc) => (acc.phone === cand.phone ? { ...acc, contact_status: "requested" } : acc))
-                  );
+                  ctx.updateCandidateContactStatus(cand, "requested");
                   ctx.appendAuditLog("REQUEST_CONTACT", `CandidateAlias:${cand.alias_code}`, "إرسال طلب تواصل رسمي من شركة توظيف");
-                  ctx.setSyncMessage(`📩 تم إرسال طلب كشف الهوية للمرشح ${cand.alias_code} وبانتظار موافقته.`);
-                  setTimeout(() => ctx.setSyncMessage(""), 4000);
+                  ctx.setSyncMessage(
+                    ctx.tBi(
+                      `📩 تم إرسال طلب التواصل والمقابلة للمرشح ${cand.alias_code} وبانتظار موافقته.`,
+                      `📩 Sent contact & interview request to ${cand.alias_code}; awaiting consent.`
+                    )
+                  );
+                  setTimeout(() => ctx.setSyncMessage(""), 5000);
                 }}
               >
-                إرسال طلب تواصل ومقابلة للمرشح
+                {effectiveContactStatus === "requested"
+                  ? ctx.tBi("✓ تم إرسال طلب التواصل والمقابلة", "✓ Contact & Interview Request Sent")
+                  : ctx.tBi("إرسال طلب تواصل ومقابلة للمرشح", "Send Contact & Interview Request to Candidate")}
               </button>
               <button
+                type="button"
                 className="btn btn-amber"
                 onClick={() => {
-                  ctx.updateRegisteredAccounts((prev) =>
-                    prev.map((acc) => (acc.phone === cand.phone ? { ...acc, contact_status: "accepted" } : acc))
-                  );
+                  ctx.updateCandidateContactStatus(cand, "accepted");
                   ctx.appendAuditLog("CONSENT_REVEAL_IDENTITY", `CandidateAlias:${cand.alias_code}`, "موافقة المرشح الصريحة على مشاركة الاسم ورقم الهاتف مع الشركة");
-                  ctx.setSyncMessage(`✓ تمت محاكاة موافقة المرشح ${cand.alias_code} وكشف بيانات التواصل الهاتفي فقط!`);
-                  setTimeout(() => ctx.setSyncMessage(""), 4000);
+                  ctx.setSyncMessage(
+                    ctx.tBi(
+                      `✓ تمت محاكاة موافقة المرشح ${cand.alias_code} وكشف بيانات التواصل الهاتفي فقط!`,
+                      `✓ Simulated consent from ${cand.alias_code} — phone contact revealed!`
+                    )
+                  );
+                  setTimeout(() => ctx.setSyncMessage(""), 5000);
                 }}
               >
-                محاكاة موافقة المرشح على طلب المقابلة ✓
+                {ctx.tBi("محاكاة موافقة المرشح على طلب المقابلة ✓", "Simulate Candidate Consent ✓")}
               </button>
-              <button className="btn btn-outline" onClick={() => setActiveScreen("E3")}>
-                العودة لقائمة المرشحين
+              <button type="button" className="btn btn-outline" onClick={() => setActiveScreen("E3")}>
+                {ctx.tBi("العودة لقائمة المرشحين", "Back to Matched Candidates")}
               </button>
             </div>
           )}
