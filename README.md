@@ -10,6 +10,15 @@ A full-stack MVP for skills assessment, training recommendations, and fair job m
 > ملحوظة: أول تحميل قد يستغرق حتى دقيقة على خطة Render المجانية أثناء إيقاظ الخدمة. / First load may take up to a minute on Render's free tier while the service wakes up.
 
 
+## لقطات من المنصة / Screenshots
+
+| الصفحة الرئيسية / Home | نبذة عن المنصة / About |
+|---|---|
+| ![NSIS home](assets/screenshot/home.jfif) | ![About NSIS](assets/screenshot/about.jfif) |
+
+![NSIS Verify — certificate verification](assets/screenshot/Verify.jfif)
+*خدمة التحقق العام من الشهادات الرقمية / Public certificate verification (NSIS Verify)*
+
 ## لماذا هذه المنصة؟ / Why NSIS?
 
 يواجه الباحثون عن عمل صعوبة في إثبات مهاراتهم، وتواجه جهات التوظيف صعوبة في فرز المرشحين بعدالة، بينما لا تصل برامج التدريب دائمًا إلى من يحتاجها. تجمع NSIS هذه الأطراف في نظام واحد: تقييم عملي للمهارات، تحليل للفجوة المهارية بالذكاء الاصطناعي، توصيات تدريبية، ومطابقة وظيفية مقنّعة الهوية للحد من التحيز.
