@@ -38,3 +38,11 @@ frontend/vendor/babel.min.js
 backend/_bandit_report.json
 backend/snyk_security_audit_report.json
 backend/load_test_*.py
+
+# Local audit / benchmark artifacts (keep out of the public repo)
+backend/_after*.txt
+backend/_baseline.txt
+backend/_optimized_results.txt
+backend/_bandit.json
+backend/_pip_audit.json
+backend/load_test_results.json
